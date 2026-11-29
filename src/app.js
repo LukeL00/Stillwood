@@ -1,0 +1,338 @@
+{
+// ================= core =================
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='stillwood-v1', MIN=60000, DAY=86400000;
+const TAGC=['#ffd166','#7cc6fe','#ff8fa3','#b8a1ff','#8be0a4','#ffb26b','#9ad0c2','#f7a8e0'];
+const QUOTES=['Stay with it. Your tree is listening.','Small roots, steady growth.','Phone down, mind up.','One task. One tree.','The quiet work is the real work.','Breathe, then keep going.','Every minute is a new ring in the trunk.','Let the noise settle like leaves.'];
+const defaults=()=>({v:1,coins:0,owned:['oak'],decor:[],decorShown:[],selected:'oak',sessions:[],tx:[],timer:null,
+  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4}],tag:'Focus',lastMin:25,showDead:false,
+  settings:{defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,strict:true,grace:10,name:''}});
+let S, memOnly=false;
+function merge(d,o){if(!o||typeof o!=='object')return d;for(const k in d){if(o[k]===undefined)o[k]=d[k];else if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))o[k]=merge(d[k],o[k])}return o}
+function load(){try{const r=localStorage.getItem(KEY);S=r?merge(defaults(),JSON.parse(r)):defaults()}catch(e){S=defaults();memOnly=true}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){memOnly=true}}
+load();
+
+const pad=n=>String(n).padStart(2,'0');
+function clock(ms){ms=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60;return h?`${h}:${pad(m)}:${pad(s)}`:`${pad(m)}:${pad(s)}`}
+function dur(min){min=Math.round(min);if(min<60)return min+'m';const h=Math.floor(min/60),m=min%60;return m?`${h}h ${m}m`:`${h}h`}
+const durMs=ms=>dur(ms/MIN);
+const sod=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+const addDays=(t,n)=>{const d=new Date(t);d.setDate(d.getDate()+n);return d.getTime()};
+const sow=t=>{const d=new Date(sod(t));const w=(d.getDay()+6)%7;return addDays(d.getTime(),-w)};
+const som=(t,n=0)=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth()+n,1).getTime()};
+const soy=(t,n=0)=>new Date(new Date(t).getFullYear()+n,0,1).getTime();
+const fmtD=(t,o)=>new Date(t).toLocaleDateString('en-GB',o);
+const fmtT=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const done=()=>S.sessions.filter(s=>s.status==='done');
+const tagColor=n=>{const t=S.tags.find(x=>x.n===n);return TAGC[(t?t.c:6)%TAGC.length]};
+const coinsFor=min=>Math.max(1,Math.round(min+(min>=60?min*0.2:0)));
+function range(kind,off){const now=Date.now();let a,b,label;
+  if(kind==='day'){a=addDays(sod(now),off);b=addDays(a,1);label=off===0?'Today':off===-1?'Yesterday':fmtD(a,{weekday:'short',day:'numeric',month:'short'})}
+  else if(kind==='week'){a=addDays(sow(now),off*7);b=addDays(a,7);label=off===0?'This week':`${fmtD(a,{day:'numeric',month:'short'})} – ${fmtD(b-1,{day:'numeric',month:'short'})}`}
+  else if(kind==='month'){a=som(now,off);b=som(now,off+1);label=fmtD(a,{month:'long',year:'numeric'})}
+  else {a=soy(now,off);b=soy(now,off+1);label=String(new Date(a).getFullYear())}
+  return {a,b,label}}
+const inR=(s,r)=>s.start>=r.a&&s.start<r.b;
+
+// ================= feedback: sound, haptics, toast, sheets =================
+const Snd={ctx:null,amb:null,
+  ac(){if(!this.ctx){try{this.ctx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});return this.ctx},
+  tone(f,t0,d,type='sine',v=.14){const c=this.ctx,o=c.createOscillator(),g=c.createGain(),t=c.currentTime+t0;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(c.destination);o.start(t);o.stop(t+d+.05)},
+  play(n){if(!S.settings.sound)return;const c=this.ac();if(!c)return;
+    if(n==='plant'){this.tone(196,0,.3,'sine',.22);this.tone(294,.09,.35,'sine',.12)}
+    if(n==='done')[523,659,784,1047].forEach((f,i)=>this.tone(f,i*.13,.7));
+    if(n==='coin'){this.tone(1319,0,.14,'triangle',.09);this.tone(1760,.08,.22,'triangle',.09)}
+    if(n==='fail')[392,330,247].forEach((f,i)=>this.tone(f,i*.18,.55,'sine',.12));
+    if(n==='tap')this.tone(700,0,.05,'sine',.04)},
+  noise(brown){const c=this.ctx,len=c.sampleRate*3,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);let last=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;if(brown){last=(last+.02*w)/1.02;d[i]=last*3.5}else d[i]=w}const s=c.createBufferSource();s.buffer=b;s.loop=true;return s},
+  ambient(kind,previewMs){this.stopAmb();if(kind==='off')return;const c=this.ac();if(!c)return;
+    const src=this.noise(kind!=='rain'),f=c.createBiquadFilter(),g=c.createGain(),lfo=c.createOscillator(),lg=c.createGain();
+    if(kind==='rain'){f.type='bandpass';f.frequency.value=2500;f.Q.value=.4}else if(kind==='stream'){f.type='bandpass';f.frequency.value=700;f.Q.value=.8}else{f.type='lowpass';f.frequency.value=500}
+    lfo.frequency.value=kind==='wind'?.12:.5;lg.gain.value=kind==='wind'?260:120;lfo.connect(lg).connect(f.frequency);
+    g.gain.value=0;g.gain.linearRampToValueAtTime(kind==='rain'?.09:.16,c.currentTime+1.2);
+    src.connect(f).connect(g).connect(c.destination);src.start();lfo.start();this.amb={src,lfo,g};
+    if(previewMs)setTimeout(()=>{if(this.amb&&this.amb.src===src)this.stopAmb()},previewMs)},
+  stopAmb(){if(!this.amb)return;const {src,lfo,g}=this.amb,c=this.ctx;try{g.gain.cancelScheduledValues(c.currentTime);g.gain.setTargetAtTime(0,c.currentTime,.2);setTimeout(()=>{try{src.stop();lfo.stop()}catch(e){}},700)}catch(e){}this.amb=null}};
+function buzz(p=12){if(S.settings.haptics&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
+let sheetCancel=null;
+function openSheet(html,mount,onCancel){const sh=$('#sheet');sh.innerHTML='<div class="grab"></div>'+html;sheetCancel=onCancel||null;$('#scrim').classList.add('on');sh.classList.add('on');sh.scrollTop=0;mount&&mount(sh)}
+function closeSheet(){$('#scrim').classList.remove('on');$('#sheet').classList.remove('on');const c=sheetCancel;sheetCancel=null;c&&c()}
+$('#scrim').onclick=closeSheet;
+function ask({title,body,ok='OK',danger=false,cancel='Cancel'}){return new Promise(res=>{openSheet(`<h3>${title}</h3><p class="muted">${body}</p><div class="btns"><button class="b2" data-x>${cancel}</button><button class="${danger?'b3':'b1'}" data-ok>${ok}</button></div>`,el=>{el.querySelector('[data-x]').onclick=()=>closeSheet();el.querySelector('[data-ok]').onclick=()=>{sheetCancel=null;closeSheet();res(true)}},()=>res(false))})}
+function leaves(n=26,cols=['#8fd07a','#5fae5a','#ffd166','#f3a7bf']){for(let i=0;i<n;i++){const l=document.createElement('div');l.className='leaf';l.style.left=Math.random()*100+'vw';l.style.setProperty('--dx',(Math.random()*120-60)+'px');l.style.setProperty('--r',(Math.random()*720-360)+'deg');l.style.animationDuration=(1.8+Math.random()*1.6)+'s';l.style.animationDelay=Math.random()*.6+'s';l.innerHTML=`<svg viewBox="0 0 20 20"><path d="M10 1C4 6 3 13 10 19C17 13 16 6 10 1Z" fill="${cols[i%cols.length]}"/></svg>`;document.body.appendChild(l);setTimeout(()=>l.remove(),4200)}}
+function sw(on){return `<span class="sw ${on?'on':''}"></span>`}
+const COIN=COIN_SVG;
+function setCoins(animateFrom){const els=[$('#coinVal'),$('#fCoins')];const to=S.coins;const sh=$('#shopCoins');
+  if(animateFrom==null||animateFrom===to){els.forEach(e=>e.textContent=to);if(sh)sh.innerHTML=COIN+`<span>${to}</span>`;return}
+  const t0=performance.now(),D=900;const step=now=>{const p=Math.min(1,(now-t0)/D),v=Math.round(animateFrom+(to-animateFrom)*(1-(1-p)**3));els.forEach(e=>e.textContent=v);if(sh)sh.innerHTML=COIN+`<span>${v}</span>`;if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+function flyCoins(fromEl,toEl,n=8){const a=fromEl.getBoundingClientRect(),b=toEl.getBoundingClientRect();for(let i=0;i<n;i++){const c=document.createElement('div');c.className='flyCoin';c.innerHTML=COIN;c.style.left=(a.left+a.width/2-11+(Math.random()*40-20))+'px';c.style.top=(a.top+a.height/2-11)+'px';document.body.appendChild(c);setTimeout(()=>{c.style.transform=`translate(${b.left+b.width/2-(a.left+a.width/2)}px,${b.top+b.height/2-(a.top+a.height/2)}px) scale(.7)`;c.style.opacity='.2'},30+i*70);setTimeout(()=>c.remove(),1000+i*70)}
+  setTimeout(()=>{toEl.classList.remove('bump');void toEl.offsetWidth;toEl.classList.add('bump');Snd.play('coin')},700)}
+function applyTheme(){const t=S.settings.theme;const dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.body.classList.toggle('dark',dark)}
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme)}catch(e){}
+
+// ================= icons & nav =================
+const I={
+  timer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
+  forest:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M8 3 3 12h3l-3 5h10l-3-5h3z"/><path d="M8 17v4M17 8a4 4 0 0 1 3 6.6V17h-6"/><path d="M17 17v4"/></svg>',
+  stats:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  shop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h16l-1.5 12h-13z"/><path d="M9 8V6a3 3 0 0 1 6 0v2" stroke-linecap="round"/></svg>',
+  prefs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke-linecap="round"/></svg>',
+  left:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg>',
+  right:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg>',
+  sound:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+  mute:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/></svg>',
+};
+const TABS=[['home','Timer','timer'],['forest','Forest','forest'],['stats','Stats','stats'],['shop','Shop','shop'],['prefs','Settings','prefs']];
+$('#tabs').innerHTML=TABS.map(([id,l,ic])=>`<button class="tab" data-go="${id}" aria-label="${l}">${I[ic]}<span>${l}</span></button>`).join('');
+['#fPrev','#sPrev','#cPrev'].forEach(s=>$(s).innerHTML=I.left);['#fNext','#sNext','#cNext'].forEach(s=>$(s).innerHTML=I.right);
+$('#coinIcon').innerHTML=COIN;$('#fCoinIcon').innerHTML=COIN;
+let cur='home';
+const RENDER={home:()=>renderHome(),forest:()=>renderForest(),stats:()=>renderStats(),shop:()=>renderShop(),prefs:()=>renderSettings()};
+function go(v,push=true){if(!RENDER[v])v='home';cur=v;document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.dataset.go===v));RENDER[v]();if(push&&location.hash!=='#'+v){try{history.replaceState(null,'','#'+v)}catch(e){location.hash=v}}}
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-go]');if(b){buzz(6);go(b.dataset.go)}};
+window.addEventListener('hashchange',()=>go(location.hash.slice(1)||'home',false));
+
+// ================= ring =================
+function ringSVG(frac,knob,dim){const r=135,C=2*Math.PI*r,a=frac*2*Math.PI-Math.PI/2,kx=150+r*Math.cos(a),ky=150+r*Math.sin(a);
+  return `<circle cx="150" cy="150" r="${r}" fill="none" stroke="var(--ring)" stroke-width="16"/>`+
+  `<circle cx="150" cy="150" r="${r}" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-frac)}" transform="rotate(-90 150 150)" style="transition:stroke-dashoffset ${dim?'.9s linear':'.15s'}" opacity="${dim?'.95':'1'}"/>`+
+  (knob?`<circle cx="${kx}" cy="${ky}" r="17" fill="#fff" stroke="rgba(0,0,0,.08)"/><circle cx="${kx}" cy="${ky}" r="6" fill="var(--brand)"/>`:'')}
+const RMAX=120;
+function drawHomeRing(){$('#ring').innerHTML=ringSVG(S.lastMin/RMAX,true)}
+(function dragRing(){const el=$('#ring');let drag=false;
+  const set=e=>{const b=el.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;let ang=Math.atan2(y,x)+Math.PI/2;if(ang<0)ang+=2*Math.PI;let m=Math.round(ang/(2*Math.PI)*RMAX/5)*5;
+    if(S.lastMin>=100&&m<30)m=RMAX;if(S.lastMin<=20&&m>90)m=10;m=Math.min(RMAX,Math.max(10,m));if(m!==S.lastMin){S.lastMin=m;buzz(4);updateHomeTime()}};
+  el.addEventListener('pointerdown',e=>{drag=true;try{el.setPointerCapture(e.pointerId)}catch(_){}set(e)});
+  el.addEventListener('pointermove',e=>{if(drag)set(e)});
+  const end=()=>{if(drag){drag=false;save()}};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)})();
+
+// ================= home =================
+const PRESETS=[10,15,25,30,45,60];
+function updateHomeTime(){$('#homeTimer').textContent=clock(S.lastMin*MIN);drawHomeRing();
+  const isP=PRESETS.includes(S.lastMin);$('#presets').innerHTML=PRESETS.map(m=>`<button class="chip ${m===S.lastMin?'on':''}" data-m="${m}">${m}</button>`).join('')+`<button class="chip ${isP?'':'on'}" data-m="c">${isP?'Custom':dur(S.lastMin)+' ✎'}</button>`}
+$('#presets').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;buzz(6);if(b.dataset.m==='c')return customSheet();S.lastMin=+b.dataset.m;save();updateHomeTime()};
+function customSheet(){openSheet(`<h3>Custom duration</h3><p class="muted">Between 1 and 180 minutes.</p><input class="field" id="cMin" type="number" inputmode="numeric" min="1" max="180" value="${S.lastMin}"><div class="btns"><button class="b2" data-x>Cancel</button><button class="b1" id="cOk">Set</button></div>`,el=>{const i=el.querySelector('#cMin');setTimeout(()=>i.focus(),300);el.querySelector('[data-x]').onclick=closeSheet;
+  el.querySelector('#cOk').onclick=()=>{const v=Math.round(+i.value);if(!(v>=1&&v<=180)){toast('Choose 1 to 180 minutes');return}S.lastMin=v;save();closeSheet();updateHomeTime()}})}
+function renderHome(){const sp=SP[S.selected]||SP.oak;$('#homeTree').innerHTML=treeSVG(sp.id,4,false,'sway');
+  $('#swapHint').textContent=`${sp.name} · tap to change`;updateHomeTime();renderTagPill();setCoins();
+  const r=range('day',0),today=done().filter(s=>inR(s,r));const nm=S.settings.name?esc(S.settings.name)+', ':'';
+  $('#homeHead').innerHTML=today.length?`Today: ${today.length} tree${today.length>1?'s':''} · ${durMs(today.reduce((a,s)=>a+s.focusMs,0))}`:(nm?`${nm}start planting today!`:'Start planting today!');
+  renderMiniGrove()}
+function renderMiniGrove(){const list=done().slice(-14);const W=400,H=70;let s=`<path d="M0 ${H} L0 46 Q100 26 200 40 T400 34 L400 ${H}Z" fill="rgba(255,255,255,.12)"/><path d="M0 ${H} L0 56 Q120 44 240 54 T400 50 L400 ${H}Z" fill="rgba(0,0,0,.08)"/>`;
+  list.forEach((t,i)=>{const n=list.length,x=W/2+(i-(n-1)/2)*26+(i%2?6:-6),y=(i%2?38:44),h=i%2?30:36;s+=`<svg x="${x-h*.42}" y="${y-h*.9}" width="${h*.83}" height="${h}" viewBox="0 0 100 120">${treeG(t.sp,4,false)}</svg>`});
+  $('#miniGrove').innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax meet">${s}</svg>`}
+function renderTagPill(){$('#tagName').textContent=S.tag;$('#tagPill').style.setProperty('--tagc',tagColor(S.tag))}
+$('#tagPill').onclick=()=>tagSheet();
+function tagSheet(){const draw=el=>{el.querySelector('.tagList').innerHTML=S.tags.map(t=>`<button class="tagBtn ${t.n===S.tag?'on':''}" data-t="${esc(t.n)}"><i style="background:${TAGC[t.c%TAGC.length]}"></i>${esc(t.n)}</button>`).join('')};
+  openSheet(`<h3>What are you focusing on?</h3><p class="muted small">Tags group your sessions in Statistics.</p><div class="tagList"></div><div class="btns"><button class="b2" id="mTags">Manage tags</button><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
+  el.querySelector('.tagList').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;S.tag=b.dataset.t;save();renderTagPill();draw(el);buzz(6)};el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#mTags').onclick=manageTags})}
+function manageTags(){const draw=el=>{el.querySelector('#tl').innerHTML=S.tags.map((t,i)=>`<li><span style="display:flex;gap:10px;align-items:center"><i style="width:12px;height:12px;border-radius:50%;background:${TAGC[t.c%TAGC.length]}"></i>${esc(t.n)}</span>${S.tags.length>1?`<button class="b2" style="min-height:36px;padding:0 12px;border-radius:10px;font-weight:800" data-del="${i}">Remove</button>`:''}</li>`).join('')};
+  openSheet(`<h3>Tags</h3><ul class="txl" id="tl"></ul><div style="display:flex;gap:8px;margin-top:14px"><input class="field" id="newTag" maxlength="18" placeholder="New tag name"><button class="b1" id="addTag" style="border-radius:12px;padding:0 16px;font-weight:900">Add</button></div><div class="btns"><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
+  el.querySelector('#tl').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const [r]=S.tags.splice(+b.dataset.del,1);if(S.tag===r.n)S.tag=S.tags[0].n;save();draw(el);renderTagPill()};
+  el.querySelector('#addTag').onclick=()=>{const v=el.querySelector('#newTag').value.trim();if(!v)return toast('Type a tag name');if(S.tags.some(t=>t.n.toLowerCase()===v.toLowerCase()))return toast('That tag already exists');const used=S.tags.map(t=>t.c);let c=0;while(used.includes(c)&&c<7)c++;S.tags.push({n:v,c});save();el.querySelector('#newTag').value='';draw(el);toast(`Added “${v}”`)};
+  el.querySelector('[data-x]').onclick=()=>{closeSheet();if(cur==='prefs')renderSettings()}})}
+$('#treeTap').onclick=()=>speciesSheet();
+function speciesSheet(){openSheet(`<h3>Choose your tree</h3><div class="pickGrid">${SPECIES.map(s=>{const own=S.owned.includes(s.id);return `<button class="pick ${s.id===S.selected?'on':''} ${own?'':'lock'}" data-s="${s.id}"><div class="pv">${treeSVG(s.id,4,false)}</div>${s.name}${own?'':`<div class="price" style="justify-content:center">${COIN}${s.price}</div>`}</button>`}).join('')}</div><p class="muted small" style="text-align:center;margin-top:12px">Locked trees can be bought in the Shop.</p>`,el=>{
+  el.querySelector('.pickGrid').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const id=b.dataset.s;if(!S.owned.includes(id)){closeSheet();go('shop');setTimeout(()=>treeDetail(id),350);return}S.selected=id;save();buzz(8);closeSheet();renderHome();const tb=$('#homeTree');tb.classList.remove('pop');void tb.offsetWidth;tb.classList.add('pop')}})}
+$('#coinPill').onclick=()=>txSheet();$('#shopCoins').onclick=()=>txSheet();
+function txSheet(){const earned=S.tx.filter(t=>t.a>0).reduce((a,t)=>a+t.a,0),spent=-S.tx.filter(t=>t.a<0).reduce((a,t)=>a+t.a,0);
+  openSheet(`<h3>Coins</h3><div class="grid2"><div class="kpi"><b>${S.coins}</b><span>Balance</span></div><div class="kpi"><b>${earned}</b><span>Earned · ${spent} spent</span></div></div><p class="muted small">You earn 1 coin per minute of completed focus, plus a 20% bonus for sessions of 60 minutes or more.</p><h2 style="margin-top:14px">History</h2>${S.tx.length?`<ul class="txl">${S.tx.slice(0,100).map(t=>`<li><span>${esc(t.l)}<br><span class="muted small">${fmtD(t.t,{day:'numeric',month:'short'})} · ${fmtT(t.t)}</span></span><b class="${t.a>0?'pos':'neg'}">${t.a>0?'+':''}${t.a}</b></li>`).join('')}</ul>`:'<div class="empty">No transactions yet. Finish a session to earn your first coins.</div>'}<div class="btns"><button class="b1" data-x>Close</button></div>`,el=>el.querySelector('[data-x]').onclick=closeSheet)}
+
+// ================= focus session engine (real elapsed time) =================
+let tickI=null,doneT=null,lastStage=-1,quoteI=null,hb=0;
+const T=()=>S.timer;
+const elapsed=t=>Math.max(0,(t.pausedAt??Date.now())-t.start-t.pausedTotal);
+const endAt=t=>t.start+t.pausedTotal+t.planned;
+const stageFor=p=>p<.1?0:p<.3?1:p<.55?2:p<.8?3:4;
+$('#plantBtn').onclick=async()=>{Snd.ac();if(T())return showFocus();
+  S.timer={sp:S.selected,tag:S.tag,planned:S.lastMin*MIN,start:Date.now(),pausedAt:null,pausedTotal:0,lastSeen:Date.now(),hiddenAt:null};save();
+  Snd.play('plant');buzz(20);showFocus();Snd.ambient(S.settings.ambient);
+  if(S.settings.notify&&'Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch(e){}}};
+function showFocus(){const t=T();if(!t)return;$('#focus').classList.add('on');$('#tabs').classList.add('hide');lastStage=-1;
+  $('#fTag').innerHTML=`<span class="dot" style="background:${tagColor(t.tag)};width:10px;height:10px;border-radius:50%"></span>${esc(t.tag)}`;
+  $('#pauseBtn').style.display=S.settings.allowPause?'':'none';$('#ambBtn').innerHTML=S.settings.ambient==='off'?I.mute:I.sound;
+  let qi=Math.floor(Math.random()*QUOTES.length);const q=$('#quote');q.textContent=QUOTES[qi];clearInterval(quoteI);quoteI=setInterval(()=>{q.style.opacity=0;setTimeout(()=>{qi=(qi+1)%QUOTES.length;q.textContent=QUOTES[qi];q.style.opacity=1},500)},20000);
+  setCoins();tick();clearInterval(tickI);tickI=setInterval(tick,250);schedule()}
+function schedule(){clearTimeout(doneT);const t=T();if(!t||t.pausedAt)return;doneT=setTimeout(tick,Math.max(0,endAt(t)-Date.now())+30)}
+function tick(){const t=T();if(!t)return;const e=elapsed(t),p=Math.min(1,e/t.planned);
+  if(!t.pausedAt&&Date.now()>=endAt(t))return complete();
+  $('#focusTimer').textContent=clock(t.planned-e);$('#fRing').innerHTML=ringSVG(p,false,true);$('#focus').classList.toggle('paused',!!t.pausedAt);
+  const st=stageFor(p);if(st!==lastStage){const tb=$('#focusTree');tb.innerHTML=treeSVG(t.sp,st,false);if(lastStage>=0){tb.classList.remove('pop');void tb.offsetWidth;tb.classList.add('pop');buzz(10)}lastStage=st}
+  $('#focusMeta').textContent=`${STAGE_NAMES[st]} · ${SP[t.sp].name} · ${dur(t.planned/MIN)} session`;
+  const inCancel=e<10000&&!t.pausedAt;$('#giveBtn').textContent=inCancel?`Cancel (${Math.ceil((10000-e)/1000)})`:'Give up';
+  $('#pauseBtn').textContent=t.pausedAt?'Resume':'Pause';
+  if(Date.now()-hb>1000&&!document.hidden){hb=Date.now();t.lastSeen=hb;save()}}
+function stopLoops(){clearInterval(tickI);clearTimeout(doneT);clearInterval(quoteI);tickI=null;Snd.stopAmb()}
+function hideFocus(){stopLoops();$('#focus').classList.remove('on');$('#tabs').classList.remove('hide')}
+$('#pauseBtn').onclick=()=>{const t=T();if(!t)return;buzz(10);if(t.pausedAt){t.pausedTotal+=Date.now()-t.pausedAt;t.pausedAt=null;Snd.ambient(S.settings.ambient);toast('Resumed')}else{t.pausedAt=Date.now();Snd.stopAmb();toast('Paused. Your tree is waiting.')}save();schedule();tick()};
+$('#giveBtn').onclick=async()=>{const t=T();if(!t)return;const e=elapsed(t);
+  if(e<10000&&!t.pausedAt){S.timer=null;save();hideFocus();toast('Session cancelled. Nothing was planted.');renderHome();return}
+  const ok=await ask({title:'Give up?',body:`Your ${SP[t.sp].name.toLowerCase()} will wither and you won't earn coins. You've focused for ${clock(e)}.`,ok:'Give up',cancel:'Keep growing',danger:true});
+  if(ok&&T())fail('gave up',Date.now())};
+$('#ambBtn').onclick=()=>{const o=['off','rain','stream','wind'];S.settings.ambient=o[(o.indexOf(S.settings.ambient)+1)%o.length];save();$('#ambBtn').innerHTML=S.settings.ambient==='off'?I.mute:I.sound;
+  const t=T();if(t&&!t.pausedAt)Snd.ambient(S.settings.ambient);else Snd.stopAmb();toast(S.settings.ambient==='off'?'Ambient sound off':`Ambient: ${S.settings.ambient}`)};
+let newTreeId=null;
+function record(t,status,endT,focusMs,reason){const min=t.planned/MIN;const coins=status==='done'?coinsFor(min):0;
+  const s={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),sp:t.sp,tag:t.tag,start:t.start,end:endT,planned:min,focusMs,status,coins,reason:reason||''};
+  S.sessions.push(s);if(coins){S.coins+=coins;S.tx.unshift({t:Date.now(),a:coins,l:`${SP[t.sp].name} grown · ${dur(min)}`})}S.timer=null;save();return s}
+function complete(){const t=T();if(!t)return;const s=record(t,'done',endAt(t),t.planned);newTreeId=s.id;hideFocus();Snd.play('done');buzz([30,60,30]);notify(s);showResult(s)}
+function fail(reason,at){const t=T();if(!t)return;const fm=Math.min(t.planned,Math.max(0,(at??Date.now())-t.start-t.pausedTotal));const s=record(t,'dead',at??Date.now(),fm,reason);hideFocus();Snd.play('fail');buzz(60);showResult(s)}
+function notify(s){if(!S.settings.notify)return;toast(`${SP[s.sp].name} fully grown! +${s.coins} coins`);
+  if(document.hidden&&'Notification' in window&&Notification.permission==='granted'){try{new Notification('Your tree has grown',{body:`${dur(s.planned)} of focus. +${s.coins} coins.`})}catch(e){}}}
+function showResult(s){const r=$('#result'),ok=s.status==='done',sp=SP[s.sp];r.classList.toggle('fail',!ok);
+  r.innerHTML=ok?`<div class="bigTree pop-in">${treeSVG(s.sp,4,false)}</div><h1>Your ${esc(sp.name)} has grown!</h1><div>${dur(s.planned)} of focus added to your forest</div><div class="reward" id="rw">+${s.coins} ${COIN}</div><div class="row"><button class="solid" id="rAgain">Plant again</button><button class="ghost" id="rForest">See forest</button></div>`
+  :`<div class="bigTree">${treeSVG(s.sp,3,true)}</div><h1>Your tree withered</h1><div>${s.reason==='left'?'You left Stillwood for too long':'You gave up'} after ${clock(s.focusMs)} of focus.</div><div class="row"><button class="solid" id="rAgain">Try again</button><button class="ghost" id="rForest">Close</button></div>`;
+  r.classList.add('on');if(ok)leaves();
+  const close=(to)=>{r.classList.remove('on');go(to);if(ok){const from=S.coins-s.coins;setCoins(from);const target=to==='home'?$('#coinPill'):null;if(target)flyCoins($('#homeTimer'),target);else Snd.play('coin')}};
+  r.querySelector('#rAgain').onclick=()=>close('home');r.querySelector('#rForest').onclick=()=>close(ok?'forest':'home')}
+document.addEventListener('visibilitychange',()=>{const t=T();if(!t)return;
+  if(document.hidden){t.hiddenAt=Date.now();t.lastSeen=t.hiddenAt;save();return}
+  const h=t.hiddenAt;t.hiddenAt=null;save();if(!h||t.pausedAt)return tick();
+  const g=S.settings.grace*1000;
+  if(S.settings.strict&&endAt(t)>h+g&&Date.now()>h+g)return fail('left',h+g);tick();schedule()});
+window.addEventListener('pagehide',()=>{const t=T();if(t){t.lastSeen=Date.now();save()}});
+function restore(){const t=T();if(!t)return;if(t.pausedAt)return showFocus();
+  const last=t.hiddenAt||t.lastSeen||t.start,g=S.settings.grace*1000;t.hiddenAt=null;
+  if(S.settings.strict){if(endAt(t)<=last+g){if(Date.now()>=endAt(t))return complete()}else if(Date.now()>last+g)return fail('left',last+g)}
+  showFocus()}
+
+// ================= forest =================
+const F={kind:'day',off:0};
+$('#fSeg').innerHTML=['day','week','month','year'].map(k=>`<button data-k="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
+$('#fSeg').onclick=e=>{const b=e.target.closest('[data-k]');if(b){F.kind=b.dataset.k;F.off=0;renderForest()}};
+$('#fPrev').onclick=()=>{F.off--;renderForest()};$('#fNext').onclick=()=>{if(F.off<0){F.off++;renderForest()}};
+function tileOrder(N){const c=(N-1)/2,a=[];for(let i=0;i<N;i++)for(let j=0;j<N;j++)a.push([i,j,(i-c)**2+(j-c)**2+((i*7+j*13)%5)*.08]);return a.sort((x,y)=>x[2]-y[2])}
+function renderForest(){document.querySelectorAll('#fSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===F.kind));
+  const r=range(F.kind,F.off);$('#fLabel').textContent=r.label;$('#fNext').disabled=F.off>=0;
+  const all=S.sessions.filter(s=>inR(s,r)).sort((a,b)=>a.start-b.start),ok=all.filter(s=>s.status==='done'),dead=all.filter(s=>s.status==='dead');
+  const mins=ok.reduce((a,s)=>a+s.focusMs,0);
+  $('#fSum').innerHTML=ok.length?`${ok.length} tree${ok.length>1?'s':''} · ${durMs(mins)} focused`+(dead.length?` · <span class="muted">${dead.length} withered</span>`:''):`<span class="muted">${dead.length?`${dead.length} withered, none grown yet`:'No trees planted in this period yet'}</span>`;
+  const items=(S.showDead?all:ok).map(s=>({s}));const dec=S.decorShown.map(id=>({d:id}));
+  const N=Math.max(4,Math.ceil(Math.sqrt((items.length+dec.length)*1.25)));const ord=tileOrder(N);const pos=[];
+  items.forEach((it,k)=>pos.push([ord[k],it]));dec.forEach((it,k)=>pos.push([ord[ord.length-1-k*2]||ord[ord.length-1-k],it]));
+  const tw=64,th=32,side=16;let g='';const W=N*tw/2;
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){const x=(i-j)*tw/2,y=(i+j)*th/2;g+=`<polygon points="${x},${y} ${x+tw/2},${y+th/2} ${x},${y+th} ${x-tw/2},${y+th/2}" fill="${(i+j)%2?'var(--grass)':'var(--grass2)'}"/>`}
+  const base=`<polygon points="${-W},${N*th/2} 0,${N*th} 0,${N*th+side} ${-W},${N*th/2+side}" fill="var(--grassSide)"/><polygon points="0,${N*th} ${W},${N*th/2} ${W},${N*th/2+side} 0,${N*th+side}" fill="var(--grassSide2)"/>`;
+  pos.sort((a,b)=>(a[0][0]+a[0][1])-(b[0][0]+b[0][1]));
+  const tsz=Math.min(62,56*4/N+22);
+  const objs=pos.map(([[i,j],it])=>{const cx=(i-j)*tw/2,cy=(i+j+1)*th/2;const w=tsz*.83,h=tsz;
+    if(it.d)return `<svg x="${cx-w/2}" y="${cy-h*.9}" width="${w}" height="${h}" viewBox="0 0 100 120">${decorG(it.d)}</svg>`;
+    const s=it.s;return `<g class="t ${s.id===newTreeId?'new':''}" data-id="${s.id}"><rect x="${cx-w/2}" y="${cy-h*.9}" width="${w}" height="${h}" fill="transparent"/><svg x="${cx-w/2}" y="${cy-h*.9}" width="${w}" height="${h}" viewBox="0 0 100 120">${treeG(s.sp,s.status==='done'?4:3,s.status==='dead')}</svg></g>`}).join('');
+  $('#land').innerHTML=`<svg viewBox="${-W-10} ${-tsz} ${2*W+20} ${N*th+side+tsz+10}" preserveAspectRatio="xMidYMid meet"><ellipse cx="0" cy="${N*th/2+side+6}" rx="${W*1.05}" ry="${N*th/2}" fill="#000" opacity=".06"/>${base}${g}${objs}</svg>`;
+  newTreeId=null;
+  $('#fDead').innerHTML=dead.length?`<h2>Withered trees (${dead.length})</h2><button class="rowi" id="sdTog" style="background:var(--card2);border-radius:16px;margin-bottom:10px"><span class="lbl">Show withered trees in forest</span>${sw(S.showDead)}</button><div class="deadRow">${dead.map(s=>`<button data-id="${s.id}" aria-label="Withered ${SP[s.sp].name}">${treeSVG(s.sp,3,true)}</button>`).join('')}</div>`:'';
+  const tg=$('#sdTog');if(tg)tg.onclick=()=>{S.showDead=!S.showDead;save();renderForest()}}
+$('#land').onclick=e=>{const g=e.target.closest('[data-id]');if(g){buzz(6);sessionSheet(g.dataset.id)}};
+$('#fDead').addEventListener('click',e=>{const g=e.target.closest('.deadRow [data-id]');if(g)sessionSheet(g.dataset.id)});
+function sessionSheet(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;const sp=SP[s.sp],ok=s.status==='done';
+  openSheet(`<div style="display:flex;gap:14px;align-items:center"><div style="width:90px;height:100px;flex:none">${treeSVG(s.sp,ok?4:3,!ok)}</div><div><h3>${esc(sp.name)}</h3><div class="muted" style="font-weight:800">${ok?'Grown successfully':'Withered'}</div></div></div>
+  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Planned</span><b>${dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagColor(s.tag)};margin-right:6px"></span>${esc(s.tag)}</b><span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Left the app':'Gave up'}</b>`}</div><div class="btns"><button class="b1" data-x>Close</button></div>`,el=>el.querySelector('[data-x]').onclick=closeSheet)}
+
+// ================= statistics =================
+const ST={kind:'week',off:0,cal:0};
+$('#sSeg').innerHTML=['day','week','month','year'].map(k=>`<button data-k="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
+$('#sSeg').onclick=e=>{const b=e.target.closest('[data-k]');if(b){ST.kind=b.dataset.k;ST.off=0;renderStats()}};
+$('#sPrev').onclick=()=>{ST.off--;renderStats()};$('#sNext').onclick=()=>{if(ST.off<0){ST.off++;renderStats()}};
+$('#cPrev').onclick=()=>{ST.cal--;renderCal()};$('#cNext').onclick=()=>{if(ST.cal<0){ST.cal++;renderCal()}};
+function buckets(r,kind){const b=[];let t=r.a;
+  if(kind==='day')for(let h=0;h<24;h++)b.push({a:r.a+h*3600000,b:r.a+(h+1)*3600000,l:h%6===0?pad(h):''});
+  else if(kind==='year')for(let m=0;m<12;m++)b.push({a:som(r.a,m),b:som(r.a,m+1),l:fmtD(som(r.a,m),{month:'narrow'})});
+  else while(t<r.b){const n=addDays(t,1),d=new Date(t);b.push({a:t,b:n,l:kind==='week'?fmtD(t,{weekday:'narrow'}):(d.getDate()===1||d.getDate()%5===0?String(d.getDate()):'')});t=n}
+  const ok=done();b.forEach(k=>{k.v=0;ok.forEach(s=>{const o=Math.min(s.end,k.b)-Math.max(s.start,k.a);if(o>0)k.v+=o/MIN})});return b}
+function sumMin(r){return done().filter(s=>inR(s,r)).reduce((a,s)=>a+s.focusMs,0)/MIN}
+function delta(c,p){if(!p&&!c)return '';if(!p)return '<i class="up">New</i>';const d=Math.round((c-p)/p*100);return d===0?'<i>Same as before</i>':`<i class="${d>0?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(d)}% vs previous</i>`}
+let chartData=[];
+function renderStats(){document.querySelectorAll('#sSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===ST.kind));
+  const r=range(ST.kind,ST.off),pr=range(ST.kind,ST.off-1);$('#sLabel').textContent=r.label;$('#sNext').disabled=ST.off>=0;
+  const inr=S.sessions.filter(s=>inR(s,r)),ok=inr.filter(s=>s.status==='done'),bad=inr.length-ok.length;const m=sumMin(r),pm=sumMin(pr);
+  const pok=done().filter(s=>inR(s,pr)).length;const rate=inr.length?Math.round(ok.length/inr.length*100):0;
+  $('#sKpi').innerHTML=`<div class="kpi"><b>${dur(m)}</b><span>Focus time</span><br>${delta(m,pm)}</div><div class="kpi"><b>${ok.length}</b><span>Trees planted</span><br>${delta(ok.length,pok)}</div><div class="kpi"><b>${inr.length?rate+'%':'–'}</b><span>Success rate</span><br><i>${ok.length} grown · ${bad} withered</i></div><div class="kpi"><b>${ok.reduce((a,s)=>a+s.coins,0)}</b><span>Coins earned</span><br><i>${inr.length} session${inr.length===1?'':'s'}</i></div>`;
+  chartData=buckets(r,ST.kind);drawChart();
+  const by=(key,lab,col)=>{const mp={};ok.forEach(s=>mp[s[key]]=(mp[s[key]]||0)+s.focusMs/MIN);const e=Object.entries(mp).sort((a,b)=>b[1]-a[1]);if(!e.length)return '<div class="empty">No completed sessions in this period.</div>';const mx=e[0][1];
+    return e.map(([k,v])=>`<div class="hbar"><span class="lab">${esc(lab(k))}</span><div class="tr"><div style="width:${v/mx*100}%;background:${col(k)}"></div></div><span class="v">${dur(v)}</span></div>`).join('')};
+  $('#sTags').innerHTML=by('tag',k=>k,k=>tagColor(k));$('#sTrees').innerHTML=by('sp',k=>(SP[k]||SP.oak).name,k=>(SP[k]||SP.oak).leaf2);
+  renderCal();
+  const all=S.sessions,okA=done(),tot=okA.reduce((a,s)=>a+s.focusMs,0)/MIN;const days={};okA.forEach(s=>{const d=sod(s.start);days[d]=(days[d]||0)+s.focusMs/MIN});
+  const best=Object.entries(days).sort((a,b)=>b[1]-a[1])[0];let streak=0,d=sod(Date.now());if(!days[d])d=addDays(d,-1);while(days[d]){streak++;d=addDays(d,-1)}
+  $('#sAll').innerHTML=[[dur(tot),'Total focus time'],[all.length,'Total sessions'],[okA.length,'Successful · trees planted'],[all.length-okA.length,'Failed sessions'],[streak+' day'+(streak===1?'':'s'),'Current streak'],[best?dur(best[1]):'–',best?'Best day · '+fmtD(+best[0],{day:'numeric',month:'short'}):'Best day'],[okA.length?dur(tot/okA.length):'–','Average session'],[S.tx.filter(t=>t.a>0).reduce((a,t)=>a+t.a,0),'Coins earned all time']].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('')}
+const chartEl=$('#sChart');
+function drawChart(){const W=chartEl.clientWidth,H=chartEl.clientHeight;if(!W)return;const d=chartData;const mx=Math.max(...d.map(x=>x.v),0);
+  if(!mx){chartEl.innerHTML=`<div class="empty" style="padding-top:60px">No focus time in this period yet.</div>`;return}
+  const nice=[15,30,60,90,120,180,240,360,480,720,1200,2400,4800,9600].find(n=>n>=mx)||Math.ceil(mx/600)*600;
+  const L=40,B=24,Tp=10,w=(W-L-4)/d.length,bw=Math.max(2,Math.min(26,w*.62));const y=v=>Tp+(H-B-Tp)*(1-v/nice);
+  let s='';[0,.5,1].forEach(f=>{const v=nice*f;s+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink2)" font-weight="700">${v?dur(v):'0'}</text>`});
+  const nonzero=d.filter(x=>x.v>0),avg=nonzero.reduce((a,x)=>a+x.v,0)/d.length;
+  d.forEach((k,i)=>{const x=L+i*w+(w-bw)/2,hh=Math.max(k.v?3:0,H-B-y(k.v)+0)*1;s+=`<rect x="${x}" y="${H-B-hh}" width="${bw}" height="${hh}" rx="${Math.min(5,bw/2)}" fill="var(--brand)"><title>${dur(k.v)}</title></rect>`;if(k.l&&(W>=420||d.length<=12||i%2===0))s+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--ink2)" font-weight="700">${k.l}</text>`});
+  if(ST.kind!=='day'&&avg>0){s+=`<line x1="${L}" x2="${W}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--honey)" stroke-width="2" stroke-dasharray="5 4"/><text x="${L+4}" y="${y(avg)-5}" text-anchor="start" font-size="11" font-weight="800" fill="var(--ink2)">avg ${dur(avg)}</text>`}
+  chartEl.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${s}</svg>`}
+const chartRO=new ResizeObserver(drawChart);chartRO.observe(chartEl);
+function renderCal(){const a=som(Date.now(),ST.cal),b=som(Date.now(),ST.cal+1);$('#cLabel').textContent=fmtD(a,{month:'long',year:'numeric'});$('#cNext').disabled=ST.cal>=0;
+  const days={};done().forEach(s=>{if(s.start>=a&&s.start<b){const d=sod(s.start);days[d]=(days[d]||0)+s.focusMs/MIN}});
+  const lead=(new Date(a).getDay()+6)%7;let h=['M','T','W','T','F','S','S'].map(x=>`<div class="h">${x}</div>`).join('')+'<div></div>'.repeat(lead);const today=sod(Date.now());
+  for(let t=a;t<b;t=addDays(t,1)){const v=days[t]||0,lv=v===0?'':v<30?'l1':v<60?'l2':v<120?'l3':'l4';h+=`<button class="${lv} ${t===today?'today':''}" data-d="${t}" aria-label="${fmtD(t,{day:'numeric',month:'long'})}: ${dur(v)}">${new Date(t).getDate()}</button>`}
+  $('#cal').innerHTML=h}
+$('#cal').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const a=+b.dataset.d,list=S.sessions.filter(s=>s.start>=a&&s.start<addDays(a,1)).sort((x,y)=>x.start-y.start);const tot=list.filter(s=>s.status==='done').reduce((x,s)=>x+s.focusMs,0);
+  openSheet(`<h3>${fmtD(a,{weekday:'long',day:'numeric',month:'long'})}</h3><p class="muted">${list.length?`${durMs(tot)} focused · ${list.length} session${list.length>1?'s':''}`:'No sessions on this day.'}</p><ul class="txl">${list.map(s=>`<li data-id="${s.id}" style="cursor:pointer"><span style="display:flex;gap:10px;align-items:center"><span style="width:34px;height:40px">${treeSVG(s.sp,s.status==='done'?4:3,s.status==='dead')}</span><span>${esc(SP[s.sp].name)} · ${esc(s.tag)}<br><span class="muted small">${fmtT(s.start)} – ${fmtT(s.end)}</span></span></span><b class="${s.status==='done'?'pos':'neg'}">${s.status==='done'?dur(s.planned):'Withered'}</b></li>`).join('')}</ul><div class="btns"><button class="b1" data-x>Close</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('.txl').onclick=ev=>{const li=ev.target.closest('[data-id]');if(li){closeSheet();setTimeout(()=>sessionSheet(li.dataset.id),340)}}})};
+
+// ================= shop =================
+let shopTab='trees';
+$('#shopSeg').innerHTML=[['trees','Trees'],['decor','Decorations']].map(([k,l])=>`<button data-k="${k}">${l}</button>`).join('');
+$('#shopSeg').onclick=e=>{const b=e.target.closest('[data-k]');if(b){shopTab=b.dataset.k;renderShop()}};
+function renderShop(){setCoins();document.querySelectorAll('#shopSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===shopTab));
+  $('#shopGrid').innerHTML=shopTab==='trees'?SPECIES.map(s=>{const own=S.owned.includes(s.id),sel=S.selected===s.id;return `<button class="item ${own?'':'locked'}" data-t="${s.id}">${sel?'<span class="badge">In use</span>':own?'<span class="badge own">Owned</span>':''}<div class="pv">${treeSVG(s.id,4,false)}</div><b>${s.name}</b>${own?'<span class="price">Owned</span>':`<span class="price">${COIN}${s.price}</span>`}</button>`}).join('')
+  :DECOR.map(d=>{const own=S.decor.includes(d.id),on=S.decorShown.includes(d.id);return `<button class="item" data-d="${d.id}">${own?`<span class="badge ${on?'':'own'}">${on?'In forest':'Owned'}</span>`:''}<div class="pv">${decorSVG(d.id)}</div><b>${d.name}</b>${own?'<span class="price">Owned</span>':`<span class="price">${COIN}${d.price}</span>`}</button>`}).join('')}
+$('#shopGrid').onclick=e=>{const t=e.target.closest('[data-t]'),d=e.target.closest('[data-d]');buzz(6);if(t)treeDetail(t.dataset.t);else if(d)decorDetail(d.dataset.d)};
+function buy(price,label,after){const from=S.coins;if(S.coins<price){toast(`You need ${price-S.coins} more coins`);return false}
+  S.coins-=price;S.tx.unshift({t:Date.now(),a:-price,l:label});after();save();setCoins(from);Snd.play('coin');buzz([15,40,15]);leaves(18,['#ffd166','#f2b53a','#8fd07a']);return true}
+function treeDetail(id){const s=SP[id];const draw=el=>{const own=S.owned.includes(id),sel=S.selected===id,need=s.price-S.coins;
+  el.querySelector('#tdAct').innerHTML=own?(sel?`<button class="b2" disabled>Currently in use</button>`:`<button class="b1" id="use">Use this tree</button>`):`<button class="b1" id="buy" ${need>0?'disabled':''}>${need>0?`Need ${need} more coins`:`Buy for ${s.price} coins`}</button>`;
+  const u=el.querySelector('#use');if(u)u.onclick=()=>{S.selected=id;save();toast(`${s.name} selected`);closeSheet();renderShop();renderHome()};
+  const b=el.querySelector('#buy');if(b)b.onclick=()=>{if(buy(s.price,`Bought ${s.name}`,()=>{S.owned.push(id);S.selected=id})){toast(`${s.name} unlocked and selected!`);draw(el);renderShop()}}};
+  openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><h3>${s.name}</h3>${S.owned.includes(id)?'':`<span class="price" style="font-size:16px">${COIN}${s.price}</span>`}</div><p class="muted">${s.desc}</p><div class="stages">${STAGE_NAMES.map((n,i)=>`<div>${treeSVG(id,i,false)}${n.split(' ')[0]}</div>`).join('')}</div><p class="muted small">Your tree moves through each stage as the session progresses. Give up and it withers.</p><div class="btns" id="tdAct"></div>`,draw)}
+function decorDetail(id){const d=DECOR.find(x=>x.id===id);const draw=el=>{const own=S.decor.includes(id),on=S.decorShown.includes(id),need=d.price-S.coins;
+  el.querySelector('#ddAct').innerHTML=own?`<button class="${on?'b2':'b1'}" id="tog">${on?'Remove from forest':'Place in forest'}</button>`:`<button class="b1" id="buy" ${need>0?'disabled':''}>${need>0?`Need ${need} more coins`:`Buy for ${d.price} coins`}</button>`;
+  const t=el.querySelector('#tog');if(t)t.onclick=()=>{if(on)S.decorShown=S.decorShown.filter(x=>x!==id);else S.decorShown.push(id);save();draw(el);renderShop();toast(on?`${d.name} removed from forest`:`${d.name} placed in your forest`)};
+  const b=el.querySelector('#buy');if(b)b.onclick=()=>{if(buy(d.price,`Bought ${d.name}`,()=>{S.decor.push(id);S.decorShown.push(id)})){toast(`${d.name} placed in your forest!`);draw(el);renderShop()}}};
+  openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><h3>${d.name}</h3>${S.decor.includes(id)?'':`<span class="price" style="font-size:16px">${COIN}${d.price}</span>`}</div><div style="height:150px;background:var(--card2);border-radius:16px;margin:8px 0;display:flex;justify-content:center"><div style="width:130px">${decorSVG(id)}</div></div><p class="muted small">Decorations appear around the edge of your forest view.</p><div class="btns" id="ddAct"></div>`,draw)}
+
+// ================= settings =================
+function renderSettings(){const st=S.settings;const sel=(k,opts)=>`<select class="sel" data-sel="${k}">${opts.map(([v,l])=>`<option value="${v}" ${String(st[k])===String(v)?'selected':''}>${l}</option>`).join('')}</select>`;
+  const tog=(k,l,sub)=>`<button class="rowi" data-tog="${k}"><span><span class="lbl">${l}</span>${sub?`<span class="sub">${sub}</span>`:''}</span>${sw(st[k])}</button>`;
+  $('#setList').innerHTML=`<div class="gtitle">Profile</div><div class="group"><button class="rowi" id="setName"><span><span class="lbl">Display name</span><span class="sub">${st.name?esc(st.name):'Not set · no account needed'}</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button></div>
+  <div class="gtitle">Timer</div><div class="group"><div class="rowi"><span><span class="lbl">Default duration</span><span class="sub">Used when Stillwood opens</span></span><span class="stepper"><button data-step="-5" aria-label="Decrease">−</button><b>${dur(st.defaultMin)}</b><button data-step="5" aria-label="Increase">+</button></span></div>
+  ${tog('allowPause','Allow pausing','Show a pause button during sessions')}${tog('strict','Strict mode','Tree withers if you leave Stillwood mid-session')}
+  <div class="rowi"><span><span class="lbl">Grace period</span><span class="sub">Time allowed away before withering</span></span>${sel('grace',[[5,'5 seconds'],[10,'10 seconds'],[30,'30 seconds'],[60,'1 minute'],[180,'3 minutes']])}</div>
+  <button class="rowi" id="setTags"><span><span class="lbl">Tags</span><span class="sub">${S.tags.map(t=>esc(t.n)).join(', ')}</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button></div>
+  <div class="gtitle">Sound and feedback</div><div class="group">${tog('sound','Sound effects','Planting, coins and completion chimes')}
+  <div class="rowi"><span><span class="lbl">Ambient sound</span><span class="sub">Plays while you focus</span></span>${sel('ambient',[['off','Off'],['rain','Rain'],['stream','Stream'],['wind','Wind']])}</div>
+  ${tog('notify','Completion alert','Banner, plus a system notification if allowed')}${tog('haptics','Haptic feedback','Vibration on supported phones')}</div>
+  <div class="gtitle">Appearance</div><div class="seg" id="themeSeg">${[['system','System'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button data-th="${v}" class="${st.theme===v?'on':''}">${l}</button>`).join('')}</div>
+  <div class="gtitle">Data</div><div class="group"><button class="rowi" id="bk"><span><span class="lbl">Back up data</span><span class="sub">Copy your forest as text</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi" id="rs"><span><span class="lbl">Restore from backup</span><span class="sub">Paste text or choose a file</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi danger" id="rst"><span class="lbl">Reset all data</span></button></div>
+  <p class="muted small" style="text-align:center;margin:18px 10px">${memOnly?'Storage is unavailable in this browser, so data lasts only until you close the page.':'Everything is saved in this browser on this device. No account required.'}<br>${S.sessions.length} sessions · ${S.owned.length} trees owned</p>`}
+$('#setList').addEventListener('click',async e=>{const st=S.settings;const t=e.target.closest('[data-tog]');
+  if(t){const k=t.dataset.tog;st[k]=!st[k];save();buzz(8);
+    if(k==='notify'&&st.notify&&'Notification' in window&&Notification.permission==='default'){try{const p=await Notification.requestPermission();if(p!=='granted')toast('System notifications are blocked here; Stillwood will show a banner and chime instead')}catch(_){toast('System notifications are blocked here; Stillwood will show a banner and chime instead')}}
+    if(k==='haptics'&&st.haptics)buzz(30);if(k==='sound'&&st.sound)Snd.play('coin');renderSettings();return}
+  const sp=e.target.closest('[data-step]');if(sp){st.defaultMin=Math.min(120,Math.max(5,st.defaultMin+ +sp.dataset.step));S.lastMin=st.defaultMin;save();buzz(5);renderSettings();updateHomeTime();return}
+  const th=e.target.closest('[data-th]');if(th){st.theme=th.dataset.th;save();applyTheme();renderSettings();return}
+  if(e.target.closest('#setTags'))return manageTags();
+  if(e.target.closest('#setName'))return openSheet(`<h3>Display name</h3><input class="field" id="nm" maxlength="24" placeholder="Your name" value="${esc(st.name)}"><div class="btns"><button class="b2" data-x>Cancel</button><button class="b1" id="nmOk">Save</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#nmOk').onclick=()=>{st.name=el.querySelector('#nm').value.trim();save();closeSheet();renderSettings();toast('Name saved')}});
+  if(e.target.closest('#bk')){const data=JSON.stringify({app:'stillwood',exported:Date.now(),data:{...S,timer:null}});return openSheet(`<h3>Back up</h3><p class="muted small">Copy this text and keep it somewhere safe, such as a note or an email to yourself.</p><textarea class="field" readonly id="bkT">${esc(data)}</textarea><div class="btns"><button class="b2" data-x>Close</button><button class="b1" id="cp">Copy</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(data);toast('Backup copied')}catch(_){const ta=el.querySelector('#bkT');ta.focus();ta.select();toast('Text selected. Copy it from the menu')}}})}
+  if(e.target.closest('#rs'))return openSheet(`<h3>Restore</h3><p class="muted small">This replaces everything currently in Stillwood.</p><input type="file" accept=".json,.txt,application/json,text/plain" id="rf" class="field"><textarea class="field" id="rT" placeholder="…or paste backup text here" style="margin-top:8px"></textarea><div class="btns"><button class="b2" data-x>Cancel</button><button class="b1" id="rOk">Restore</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;
+    el.querySelector('#rf').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{el.querySelector('#rT').value=rd.result};rd.readAsText(f)};
+    el.querySelector('#rOk').onclick=()=>{try{const o=JSON.parse(el.querySelector('#rT').value);const d=o&&o.data;if(!d||!Array.isArray(d.sessions)||typeof d.coins!=='number')throw 0;d.sessions=d.sessions.filter(s=>s&&SP[s.sp]&&typeof s.start==='number');d.owned=(d.owned||[]).filter(x=>SP[x]);if(!d.owned.includes('oak'))d.owned.unshift('oak');if(!SP[d.selected])d.selected='oak';d.decor=(d.decor||[]).filter(x=>DECOR.some(k=>k.id===x));d.decorShown=(d.decorShown||[]).filter(x=>d.decor.includes(x));d.timer=null;S=merge(defaults(),d);save();closeSheet();applyTheme();renderSettings();toast(`Restored ${S.sessions.length} sessions`)}catch(_){toast('That doesn’t look like a Stillwood backup')}}});
+  if(e.target.closest('#rst')){const ok=await ask({title:'Reset all data?',body:'This permanently deletes your forest, statistics, coins and purchases. Make a backup first if you might want them back.',ok:'Delete everything',danger:true});if(ok){S=defaults();save();applyTheme();renderSettings();toast('All data reset')}}});
+$('#setList').addEventListener('change',e=>{const s=e.target.closest('[data-sel]');if(!s)return;const k=s.dataset.sel;S.settings[k]=k==='grace'?+s.value:s.value;save();if(k==='ambient'&&!T())Snd.ambient(s.value,3000)});
+
+// ================= boot =================
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b&&!b.closest('.tabs'))Snd.ctx&&Snd.play('tap')},{passive:true});
+applyTheme();
+if(!T())S.lastMin=S.settings.defaultMin;
+go(location.hash.slice(1)||'home',false);
+restore();
+setTimeout(()=>$('#splash').classList.add('off'),550);
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+}

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<title>Stillwood</title>
+<meta name="description" content="Stillwood: grow a quiet forest, one focus session at a time.">
+<meta name="theme-color" content="#4f9a77">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stillwood">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<div class="splash" id="splash"><svg viewBox="0 0 100 120"><ellipse cx="50" cy="110" rx="18" ry="4" fill="#000" opacity=".15"/><path d="M50 110 V82" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M50 88 q-18 -3 -20 -16 q15 0 20 13z" fill="#fff"/><path d="M50 84 q16 -7 20 -20 q-16 2 -20 16z" fill="#e6f5ea"/></svg></div>
+<div class="app">
+<main>
+  <section class="view" id="v-home" aria-label="Home">
+    <div class="topbar">
+      <button class="pill" id="tagPill" aria-label="Choose tag"><span class="dot"></span><span id="tagName">Focus</span></button>
+      <button class="pill" id="coinPill" aria-label="Coin balance and history"><span id="coinIcon"></span><span id="coinVal">0</span></button>
+    </div>
+    <div class="homeHead" id="homeHead">Start planting today!</div>
+    <div class="stage" id="homeStage">
+      <svg class="ringsvg" id="ring" viewBox="0 0 300 300"></svg>
+      <div class="disc"><div class="mound"></div></div>
+      <div class="treeBox" id="homeTree"></div>
+      <button class="treeTap" id="treeTap" aria-label="Choose tree species"></button>
+      <span class="swapHint" id="swapHint">Oak · tap to change</span>
+    </div>
+    <div class="timer" id="homeTimer">25:00</div>
+    <div class="presets" id="presets"></div>
+    <button class="bigbtn" id="plantBtn">Plant</button>
+    <div class="miniGrove" id="miniGrove"></div>
+  </section>
+
+  <section class="view" id="v-forest" aria-label="Forest"><div class="pad">
+    <h1>My forest</h1>
+    <div class="seg" id="fSeg"></div>
+    <div class="nav"><button id="fPrev" aria-label="Previous"></button><b id="fLabel"></b><button id="fNext" aria-label="Next"></button></div>
+    <div class="forestSum" id="fSum"></div>
+    <div class="land" id="land"></div>
+    <div id="fDead"></div>
+  </div></section>
+
+  <section class="view" id="v-stats" aria-label="Statistics"><div class="pad">
+    <h1>Statistics</h1>
+    <div class="seg" id="sSeg"></div>
+    <div class="nav"><button id="sPrev" aria-label="Previous"></button><b id="sLabel"></b><button id="sNext" aria-label="Next"></button></div>
+    <div class="grid2" id="sKpi"></div>
+    <h2>Focus time</h2>
+    <div class="card"><div class="fig" id="sChart"></div></div>
+    <h2>By tag</h2>
+    <div class="card" id="sTags"></div>
+    <h2>By tree</h2>
+    <div class="card" id="sTrees"></div>
+    <h2>History</h2>
+    <div class="card">
+      <div class="nav" style="margin-top:0"><button id="cPrev" aria-label="Previous month"></button><b id="cLabel"></b><button id="cNext" aria-label="Next month"></button></div>
+      <div class="cal" id="cal"></div>
+      <div class="legend">Less <i style="background:var(--line)"></i><i style="background:#cfe8c6"></i><i style="background:#9fd197"></i><i style="background:#62b277"></i><i style="background:#2f7a52"></i> More</div>
+    </div>
+    <h2>All time</h2>
+    <div class="grid2" id="sAll"></div>
+  </div></section>
+
+  <section class="view" id="v-shop" aria-label="Shop"><div class="pad">
+    <div class="coinsHead"><h1>Shop</h1><button class="pill" id="shopCoins" aria-label="Coin history"></button></div>
+    <div class="seg" id="shopSeg"></div>
+    <div style="height:14px"></div>
+    <div class="shopGrid" id="shopGrid"></div>
+  </div></section>
+
+  <section class="view" id="v-prefs" aria-label="Settings"><div class="pad">
+    <h1>Settings</h1>
+    <div id="setList"></div>
+  </div></section>
+</main>
+<nav class="tabs" id="tabs"></nav>
+</div>
+
+<div class="focus" id="focus">
+  <div class="focusTop"><button class="iconbtn" id="ambBtn" aria-label="Ambient sound"></button><span class="pill" id="fTag" style="pointer-events:none"></span><span class="pill" style="pointer-events:none"><span id="fCoinIcon"></span><span id="fCoins">0</span></span></div>
+  <div class="quote" id="quote"></div>
+  <div class="stage" id="focusStage">
+    <svg class="ringsvg" id="fRing" viewBox="0 0 300 300"></svg>
+    <div class="disc"><div class="mound"></div></div>
+    <div class="treeBox" id="focusTree"></div>
+  </div>
+  <div class="timer" id="focusTimer">25:00</div>
+  <span class="pausedTag">PAUSED</span>
+  <div class="meta" id="focusMeta"></div>
+  <div class="row"><button class="ghost" id="pauseBtn">Pause</button><button class="ghost" id="giveBtn">Give up</button></div>
+</div>
+
+<div class="result" id="result"></div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+/*JS*/
+</script>
+</body>
+</html>

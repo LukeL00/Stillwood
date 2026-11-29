@@ -1,0 +1,17 @@
+{
+  "name": "Stillwood",
+  "short_name": "Stillwood",
+  "description": "Grow a quiet forest, one focus session at a time.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#3f8b69",
+  "theme_color": "#4f9a77",
+  "categories": ["productivity", "lifestyle"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
