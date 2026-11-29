@@ -438,13 +438,14 @@ const KEY='stillwood-v1', MIN=60000, DAY=86400000;
 const TAGC=['#ffd166','#7cc6fe','#ff8fa3','#b8a1ff','#8be0a4','#ffb26b','#9ad0c2','#f7a8e0'];
 const QUOTES=['Stay with it. Your tree is listening.','Small roots, steady growth.','Phone down, mind up.','One task. One tree.','The quiet work is the real work.','Breathe, then keep going.','Every minute is a new ring in the trunk.','Let the noise settle like leaves.'];
 const defaults=()=>({v:1,coins:0,owned:['oak'],decor:[],decorShown:[],selected:'oak',sessions:[],tx:[],timer:null,
-  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4}],tag:'Focus',lastMin:25,mode:'timer',showDead:false,
+  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4}],tag:'Focus',lastMin:25,mode:'timer',resetAt:0,showDead:false,
   settings:{defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,strict:true,grace:10,name:''}});
 let S, memOnly=false;
 function merge(d,o){if(!o||typeof o!=='object')return d;for(const k in d){if(o[k]===undefined)o[k]=d[k];else if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))o[k]=merge(d[k],o[k])}return o}
 function load(){try{const r=localStorage.getItem(KEY);S=r?merge(defaults(),JSON.parse(r)):defaults()}catch(e){S=defaults();memOnly=true}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){memOnly=true}}
+function save(fromSync){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){memOnly=true}if(!fromSync&&typeof scheduleSync==='function')scheduleSync()}
 load();
+let SY;try{SY=JSON.parse(localStorage.getItem('stillwood-sync'))||{}}catch(e){SY={}}
 
 const pad=n=>String(n).padStart(2,'0');
 function clock(ms){ms=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60;return h?`${h}:${pad(m)}:${pad(s)}`:`${pad(m)}:${pad(s)}`}
@@ -747,7 +748,8 @@ function renderSettings(){const st=S.settings;const sel=(k,opts)=>`<select class
   <div class="rowi"><span><span class="lbl">Ambient sound</span><span class="sub">Plays while you focus</span></span>${sel('ambient',[['off','Off'],['rain','Rain'],['stream','Stream'],['wind','Wind']])}</div>
   ${tog('notify','Completion alert','Banner, plus a system notification if allowed')}${tog('haptics','Haptic feedback','Vibration on supported phones')}</div>
   <div class="gtitle">Appearance</div><div class="seg" id="themeSeg">${[['system','System'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button data-th="${v}" class="${st.theme===v?'on':''}">${l}</button>`).join('')}</div>
-  <div class="gtitle">Data</div><div class="group"><button class="rowi" id="bk"><span><span class="lbl">Back up data</span><span class="sub">Copy your forest as text</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi" id="rs"><span><span class="lbl">Restore from backup</span><span class="sub">Paste text or choose a file</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi danger" id="rst"><span class="lbl">Reset all data</span></button></div>
+  <div class="gtitle">Backup and sync</div><div class="group">${syncRows()}</div>
+  <div class="gtitle">Data</div><div class="group"><button class="rowi" id="bk"><span><span class="lbl">Copy backup as text</span><span class="sub">A manual copy you can keep anywhere</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi" id="rs"><span><span class="lbl">Restore from backup</span><span class="sub">Paste text or choose a file</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi danger" id="rst"><span class="lbl">Reset all data</span></button></div>
   <p class="muted small" style="text-align:center;margin:18px 10px">${memOnly?'Storage is unavailable in this browser, so data lasts only until you close the page.':'Everything is saved in this browser on this device. No account required.'}<br>${S.sessions.length} sessions · ${S.owned.length} trees owned</p>`}
 $('#setList').addEventListener('click',async e=>{const st=S.settings;const t=e.target.closest('[data-tog]');
   if(t){const k=t.dataset.tog;st[k]=!st[k];save();buzz(8);
@@ -760,9 +762,80 @@ $('#setList').addEventListener('click',async e=>{const st=S.settings;const t=e.t
   if(e.target.closest('#bk')){const data=JSON.stringify({app:'stillwood',exported:Date.now(),data:{...S,timer:null}});return openSheet(`<h3>Back up</h3><p class="muted small">Copy this text and keep it somewhere safe, such as a note or an email to yourself.</p><textarea class="field" readonly id="bkT">${esc(data)}</textarea><div class="btns"><button class="b2" data-x>Close</button><button class="b1" id="cp">Copy</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(data);toast('Backup copied')}catch(_){const ta=el.querySelector('#bkT');ta.focus();ta.select();toast('Text selected. Copy it from the menu')}}})}
   if(e.target.closest('#rs'))return openSheet(`<h3>Restore</h3><p class="muted small">This replaces everything currently in Stillwood.</p><input type="file" accept=".json,.txt,application/json,text/plain" id="rf" class="field"><textarea class="field" id="rT" placeholder="…or paste backup text here" style="margin-top:8px"></textarea><div class="btns"><button class="b2" data-x>Cancel</button><button class="b1" id="rOk">Restore</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;
     el.querySelector('#rf').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{el.querySelector('#rT').value=rd.result};rd.readAsText(f)};
-    el.querySelector('#rOk').onclick=()=>{try{const o=JSON.parse(el.querySelector('#rT').value);const d=o&&o.data;if(!d||!Array.isArray(d.sessions)||typeof d.coins!=='number')throw 0;d.sessions=d.sessions.filter(s=>s&&SP[s.sp]&&typeof s.start==='number');d.owned=(d.owned||[]).filter(x=>SP[x]);if(!d.owned.includes('oak'))d.owned.unshift('oak');if(!SP[d.selected])d.selected='oak';d.decor=(d.decor||[]).filter(x=>DECOR.some(k=>k.id===x));d.decorShown=(d.decorShown||[]).filter(x=>d.decor.includes(x));d.timer=null;S=merge(defaults(),d);save();closeSheet();applyTheme();renderSettings();toast(`Restored ${S.sessions.length} sessions`)}catch(_){toast('That doesn’t look like a Stillwood backup')}}});
-  if(e.target.closest('#rst')){const ok=await ask({title:'Reset all data?',body:'This permanently deletes your forest, statistics, coins and purchases. Make a backup first if you might want them back.',ok:'Delete everything',danger:true});if(ok){S=defaults();save();applyTheme();renderSettings();toast('All data reset')}}});
+    el.querySelector('#rOk').onclick=()=>{try{const o=JSON.parse(el.querySelector('#rT').value);const d=o&&o.data;if(!d||!Array.isArray(d.sessions)||typeof d.coins!=='number')throw 0;d.sessions=d.sessions.filter(s=>s&&SP[s.sp]&&typeof s.start==='number');d.owned=(d.owned||[]).filter(x=>SP[x]);if(!d.owned.includes('oak'))d.owned.unshift('oak');if(!SP[d.selected])d.selected='oak';d.decor=(d.decor||[]).filter(x=>DECOR.some(k=>k.id===x));d.decorShown=(d.decorShown||[]).filter(x=>d.decor.includes(x));d.timer=null;d.resetAt=Date.now();S=merge(defaults(),d);save();closeSheet();applyTheme();renderSettings();toast(`Restored ${S.sessions.length} sessions`)}catch(_){toast('That doesn’t look like a Stillwood backup')}}});
+  if(e.target.closest('#rst')){const ok=await ask({title:'Reset all data?',body:'This permanently deletes your forest, statistics, coins and purchases. Make a backup first if you might want them back.'+(syncOn()?' Your GitHub backup will be cleared too.':'')+'',ok:'Delete everything',danger:true});if(ok){S=defaults();S.resetAt=Date.now();save();applyTheme();renderSettings();toast('All data reset')}}});
 $('#setList').addEventListener('change',e=>{const s=e.target.closest('[data-sel]');if(!s)return;const k=s.dataset.sel;S.settings[k]=k==='grace'?+s.value:s.value;save();if(k==='ambient'&&!T())Snd.ambient(s.value,3000)});
+
+// ================= GitHub backup & sync =================
+// Config (incl. token) lives in its own key on this device only; it is never written into backups.
+const SKEY='stillwood-sync';
+function saveSY(){try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}}
+const syncOn=()=>!!(SY.repo&&SY.token);
+const FILE='stillwood-backup.json';
+const b64e=s=>{const b=new TextEncoder().encode(s);let r='';for(let i=0;i<b.length;i+=0x8000)r+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(r)};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const ghHeaders=tok=>({Authorization:`Bearer ${tok}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+function ghErr(st){return new Error(st===401?'GitHub rejected the token. It may have expired, so reconnect with a new one.':st===403?'The token can’t write to this repo. Give it Contents: Read and write.':st===404?'Repo not found, or the token can’t see it.':`GitHub error ${st}`)}
+async function ghFile(method,body){const r=await fetch(`https://api.github.com/repos/${SY.repo}/contents/${FILE}`,{method,cache:'no-store',headers:{...ghHeaders(SY.token),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});return r}
+const fp=d=>JSON.stringify([d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,d.owned,d.decor,d.decorShown,(d.tags||[]).map(t=>t.n)]);
+function mergeData(L,R){
+  R=merge(defaults(),R);
+  const keepLocal={settings:L.settings,timer:L.timer,lastMin:L.lastMin,mode:L.mode,selected:L.selected,tag:L.tag,showDead:L.showDead};
+  if((R.resetAt||0)>(L.resetAt||0)){const n=Object.assign(R,keepLocal);if(!n.owned.includes(n.selected))n.selected='oak';if(!n.tags.some(t=>t.n===n.tag))n.tag=n.tags[0].n;n.coins=n.tx.reduce((a,t)=>a+t.a,0);return n}
+  if((L.resetAt||0)>(R.resetAt||0))return L;
+  const ids=new Set(L.sessions.map(s=>s.id));R.sessions.forEach(s=>{if(s&&!ids.has(s.id)&&SP[s.sp]&&typeof s.start==='number')L.sessions.push(s)});L.sessions.sort((a,b)=>a.start-b.start);
+  const k=t=>t.t+'|'+t.a+'|'+t.l,tk=new Set(L.tx.map(k));R.tx.forEach(t=>{if(t&&!tk.has(k(t)))L.tx.push(t)});L.tx.sort((a,b)=>b.t-a.t);
+  L.owned=[...new Set([...L.owned,...R.owned.filter(x=>SP[x])])];
+  L.decor=[...new Set([...L.decor,...R.decor.filter(x=>DECOR.some(d=>d.id===x))])];
+  L.decorShown=[...new Set([...L.decorShown,...R.decorShown.filter(x=>L.decor.includes(x))])];
+  R.tags.forEach(t=>{if(t&&t.n&&!L.tags.some(x=>x.n===t.n))L.tags.push(t)});
+  L.coins=L.tx.reduce((a,t)=>a+t.a,0);return L}
+let syncing=false,syncT=null;
+function scheduleSync(ms=15000){if(!syncOn())return;clearTimeout(syncT);syncT=setTimeout(()=>sync(),ms)}
+async function sync(manual){if(!syncOn()||syncing)return null;if(!navigator.onLine){if(manual)toast('You’re offline. Stillwood will back up when you reconnect');return null}
+  syncing=true;SY.state='syncing';refreshSyncUI();let result=null;const before=fp(S);
+  try{for(let attempt=0;;attempt++){
+      const r=await ghFile('GET');let sha,remote=null;
+      if(r.status===200){const j=await r.json();sha=j.sha;try{const o=JSON.parse(b64d(j.content));if(o&&o.data&&Array.isArray(o.data.sessions))remote=o.data}catch(e){}}
+      else if(r.status!==404)throw ghErr(r.status);
+      const prevCount=S.sessions.length;
+      if(remote){S=mergeData(S,remote);save(true)}
+      result={pulled:S.sessions.length-prevCount};
+      if(remote&&fp(remote)===fp(S))break;
+      const payload=JSON.stringify({app:'stillwood',v:1,updated:Date.now(),data:{...S,timer:null,settings:undefined}});
+      const w=await ghFile('PUT',{message:`Backup: ${S.sessions.length} sessions, ${S.coins} coins`,content:b64e(payload),...(sha?{sha}:{})});
+      if((w.status===409||w.status===422)&&attempt<2)continue;
+      if(!w.ok)throw ghErr(w.status);result.pushed=true;break}
+    SY.last=Date.now();SY.err='';SY.state='ok'}
+  catch(e){SY.err=e.message||'Backup failed. Check your connection';SY.state='err';if(manual)toast(SY.err)}
+  finally{syncing=false;saveSY();if(fp(S)!==before){setCoins();if(!$('#sheet').classList.contains('on'))RENDER[cur]()}refreshSyncUI()}
+  return result}
+function refreshSyncUI(){if(cur==='prefs'&&!$('#sheet').classList.contains('on'))renderSettings()}
+function ago(t){const s=(Date.now()-t)/1000;return s<60?'just now':s<3600?`${Math.floor(s/60)} min ago`:s<86400?`${Math.floor(s/3600)} h ago`:fmtD(t,{day:'numeric',month:'short'})}
+function syncRows(){if(!syncOn())return `<button class="rowi" id="ghCon"><span><span class="lbl">Connect GitHub backup</span><span class="sub">Saves automatically to a private repo and syncs between devices</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button>`;
+  const st=SY.state==='syncing'?'Backing up…':SY.err?`<span style="color:var(--danger)">${esc(SY.err)}</span>`:SY.last?`Last backup ${ago(SY.last)}`:'Not backed up yet';
+  return `<div class="rowi"><span><span class="lbl">GitHub backup is on</span><span class="sub">${esc(SY.repo)} · ${st}</span></span></div><button class="rowi" id="ghNow"><span class="lbl">Back up now</span></button><button class="rowi danger" id="ghOff"><span><span class="lbl">Disconnect</span><span class="sub">Stops backing up. Your data stays on this device and in the repo</span></span></button>`}
+function connectSheet(){openSheet(`<h3>GitHub backup</h3><p class="muted small">Stillwood saves your forest to <b>${FILE}</b> in a private repo every time it changes, and merges it on every device you connect.</p>
+  <ol class="small" style="padding-left:18px;margin:8px 0 12px;line-height:1.5"><li>Create a <b>private</b> repo on GitHub, e.g. <b>stillwood-data</b>.</li><li>Create a fine-grained token (GitHub → Settings → Developer settings → Personal access tokens → Fine-grained). Under Repository access choose <b>Only select repositories</b> and pick that repo. Under Repository permissions set <b>Contents</b> to <b>Read and write</b>.</li><li>Paste both below.</li></ol>
+  <input class="field" id="ghRepo" placeholder="owner/repo, e.g. LukeL00/stillwood-data" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(SY.repo||'')}">
+  <input class="field" id="ghTok" type="password" placeholder="Token (github_pat_…)" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:8px">
+  <p class="muted small">The token is stored only on this device and is never included in backups.</p>
+  <div class="btns"><button class="b2" data-x>Cancel</button><button class="b1" id="ghGo">Connect</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;
+  el.querySelector('#ghGo').onclick=async ev=>{const btn=ev.currentTarget;let repo=el.querySelector('#ghRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/\/+$/,'');const tok=el.querySelector('#ghTok').value.trim();
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo))return toast('Enter the repo as owner/name');if(!tok)return toast('Paste your token');
+    btn.disabled=true;btn.textContent='Checking…';
+    try{const r=await fetch(`https://api.github.com/repos/${repo}`,{cache:'no-store',headers:ghHeaders(tok)});if(!r.ok)throw ghErr(r.status);const j=await r.json();
+      if(!j.private)throw new Error('That repo is public, so anyone could read your backup. Use a private repo.');
+      if(j.permissions&&j.permissions.push===false)throw ghErr(403);
+      SY={repo:j.full_name,token:tok,last:0,err:'',state:''};saveSY();closeSheet();toast('Connected. Backing up…');
+      const res=await sync(true);if(res)toast(res.pulled>0?`Connected. Restored ${res.pulled} session${res.pulled>1?'s':''} from GitHub`:`Backed up ${S.sessions.length} session${S.sessions.length===1?'':'s'} to GitHub`);renderSettings()}
+    catch(e){btn.disabled=false;btn.textContent='Connect';toast(e instanceof TypeError?'Couldn’t reach GitHub. Check your connection':e.message)}}})}
+$('#setList').addEventListener('click',async e=>{
+  if(e.target.closest('#ghCon'))return connectSheet();
+  if(e.target.closest('#ghNow')){const r=await sync(true);if(r)toast(r.pushed||r.pulled?'Backed up':'Already up to date');return}
+  if(e.target.closest('#ghOff')){const ok=await ask({title:'Disconnect GitHub backup?',body:'Stillwood will stop backing up from this device. Nothing is deleted from the repo, and you can reconnect any time.',ok:'Disconnect',danger:true});if(ok){SY={};saveSY();renderSettings();toast('GitHub backup disconnected')}}});
+document.addEventListener('visibilitychange',()=>{if(!syncOn())return;if(document.hidden){if(syncT){clearTimeout(syncT);sync()}}else if(Date.now()-(SY.last||0)>120000)scheduleSync(800)});
+window.addEventListener('online',()=>scheduleSync(1000));
 
 // ================= boot =================
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b&&!b.closest('.tabs'))Snd.ctx&&Snd.play('tap')},{passive:true});
@@ -771,6 +844,7 @@ if(!T())S.lastMin=S.settings.defaultMin;
 go(location.hash.slice(1)||'home',false);
 restore();
 setTimeout(()=>$('#splash').classList.add('off'),550);
+if(syncOn())scheduleSync(1500);
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 }
 

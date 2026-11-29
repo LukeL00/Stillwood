@@ -26,7 +26,15 @@ Once it's installed, Stillwood opens full screen and works offline.
 - Statistics: period totals and trends, bar charts, tag and tree breakdowns, calendar history, all-time records
 - Tags, ambient sounds (rain, stream, wind), haptics, light/dark theme, backup and restore
 
-All data stays on your device in browser storage. There's no account and no server.
+## Your data and GitHub backup
+
+Your data is saved on your device. To keep it safe and sync it between devices, turn on **Settings → Backup and sync → Connect GitHub backup**:
+
+1. Create a **private** repo, e.g. `stillwood-data`.
+2. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new). Under **Repository access**, choose *Only select repositories* and pick that repo. Under **Repository permissions**, set **Contents** to *Read and write*.
+3. Paste the repo name and token into Stillwood.
+
+After that, Stillwood writes `stillwood-backup.json` to the repo about 15 seconds after any change, when you leave the app, and when you open it. Each device you connect merges its sessions with the backup, so your forest is the same everywhere. **Reset all data** clears the backup too. The token is stored only on the device you enter it on and is never written into the backup. Stillwood refuses to use a public repo.
 
 ## Project layout
 
