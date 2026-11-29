@@ -17,6 +17,7 @@ Once it's installed, Stillwood opens full screen and works offline.
 ## Features
 
 - Focus timer with a draggable ring (10–120 min), preset lengths, and custom lengths from 1 to 180 minutes
+- Stopwatch mode: count up from zero, tap Stop whenever you're done, and that time is saved (1 min minimum, stops itself at 3 hours)
 - Pause and resume, a 10-second cancel window, and a strict mode with a grace period you set
 - 12 tree species, each growing through five stages (seed → mature), plus a withered state
 - Coins: 1 per minute you complete, plus a 20% bonus for sessions of 60 minutes or more

@@ -6,7 +6,7 @@ const KEY='stillwood-v1', MIN=60000, DAY=86400000;
 const TAGC=['#ffd166','#7cc6fe','#ff8fa3','#b8a1ff','#8be0a4','#ffb26b','#9ad0c2','#f7a8e0'];
 const QUOTES=['Stay with it. Your tree is listening.','Small roots, steady growth.','Phone down, mind up.','One task. One tree.','The quiet work is the real work.','Breathe, then keep going.','Every minute is a new ring in the trunk.','Let the noise settle like leaves.'];
 const defaults=()=>({v:1,coins:0,owned:['oak'],decor:[],decorShown:[],selected:'oak',sessions:[],tx:[],timer:null,
-  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4}],tag:'Focus',lastMin:25,showDead:false,
+  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4}],tag:'Focus',lastMin:25,mode:'timer',showDead:false,
   settings:{defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,strict:true,grace:10,name:''}});
 let S, memOnly=false;
 function merge(d,o){if(!o||typeof o!=='object')return d;for(const k in d){if(o[k]===undefined)o[k]=d[k];else if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))o[k]=merge(d[k],o[k])}return o}
@@ -27,7 +27,8 @@ const fmtD=(t,o)=>new Date(t).toLocaleDateString('en-GB',o);
 const fmtT=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const done=()=>S.sessions.filter(s=>s.status==='done');
 const tagColor=n=>{const t=S.tags.find(x=>x.n===n);return TAGC[(t?t.c:6)%TAGC.length]};
-const coinsFor=min=>Math.max(1,Math.round(min+(min>=60?min*0.2:0)));
+const coinsFor=min=>Math.max(1,Math.floor(min+(min>=60?min*0.2:0)+1e-6));
+const SWMAX=180*MIN, SWFULL=25*MIN, isSW=t=>t&&t.mode==='sw';
 function range(kind,off){const now=Date.now();let a,b,label;
   if(kind==='day'){a=addDays(sod(now),off);b=addDays(a,1);label=off===0?'Today':off===-1?'Yesterday':fmtD(a,{weekday:'short',day:'numeric',month:'short'})}
   else if(kind==='week'){a=addDays(sow(now),off*7);b=addDays(a,7);label=off===0?'This week':`${fmtD(a,{day:'numeric',month:'short'})} – ${fmtD(b-1,{day:'numeric',month:'short'})}`}
@@ -101,9 +102,9 @@ function ringSVG(frac,knob,dim){const r=135,C=2*Math.PI*r,a=frac*2*Math.PI-Math.
   `<circle cx="150" cy="150" r="${r}" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-frac)}" transform="rotate(-90 150 150)" style="transition:stroke-dashoffset ${dim?'.9s linear':'.15s'}" opacity="${dim?'.95':'1'}"/>`+
   (knob?`<circle cx="${kx}" cy="${ky}" r="17" fill="#fff" stroke="rgba(0,0,0,.08)"/><circle cx="${kx}" cy="${ky}" r="6" fill="var(--brand)"/>`:'')}
 const RMAX=120;
-function drawHomeRing(){$('#ring').innerHTML=ringSVG(S.lastMin/RMAX,true)}
+function drawHomeRing(){$('#ring').innerHTML=S.mode==='sw'?ringSVG(0,false):ringSVG(S.lastMin/RMAX,true)}
 (function dragRing(){const el=$('#ring');let drag=false;
-  const set=e=>{const b=el.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;let ang=Math.atan2(y,x)+Math.PI/2;if(ang<0)ang+=2*Math.PI;let m=Math.round(ang/(2*Math.PI)*RMAX/5)*5;
+  const set=e=>{if(S.mode==='sw')return;const b=el.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;let ang=Math.atan2(y,x)+Math.PI/2;if(ang<0)ang+=2*Math.PI;let m=Math.round(ang/(2*Math.PI)*RMAX/5)*5;
     if(S.lastMin>=100&&m<30)m=RMAX;if(S.lastMin<=20&&m>90)m=10;m=Math.min(RMAX,Math.max(10,m));if(m!==S.lastMin){S.lastMin=m;buzz(4);updateHomeTime()}};
   el.addEventListener('pointerdown',e=>{drag=true;try{el.setPointerCapture(e.pointerId)}catch(_){}set(e)});
   el.addEventListener('pointermove',e=>{if(drag)set(e)});
@@ -111,8 +112,10 @@ function drawHomeRing(){$('#ring').innerHTML=ringSVG(S.lastMin/RMAX,true)}
 
 // ================= home =================
 const PRESETS=[10,15,25,30,45,60];
-function updateHomeTime(){$('#homeTimer').textContent=clock(S.lastMin*MIN);drawHomeRing();
+function updateHomeTime(){const sw=S.mode==='sw';$('#modeSeg').innerHTML=[['timer','Timer'],['sw','Stopwatch']].map(([k,l])=>`<button data-mode="${k}" class="${S.mode===k?'on':''}">${l}</button>`).join('');
+  $('#homeTimer').textContent=sw?'00:00':clock(S.lastMin*MIN);drawHomeRing();$('#presets').style.display=sw?'none':'';$('#swNote').style.display=sw?'':'none';$('#plantBtn').textContent=sw?'Start':'Plant';if(sw)return;
   const isP=PRESETS.includes(S.lastMin);$('#presets').innerHTML=PRESETS.map(m=>`<button class="chip ${m===S.lastMin?'on':''}" data-m="${m}">${m}</button>`).join('')+`<button class="chip ${isP?'':'on'}" data-m="c">${isP?'Custom':dur(S.lastMin)+' ✎'}</button>`}
+$('#modeSeg').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b||b.dataset.mode===S.mode)return;S.mode=b.dataset.mode;save();buzz(6);updateHomeTime()};
 $('#presets').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;buzz(6);if(b.dataset.m==='c')return customSheet();S.lastMin=+b.dataset.m;save();updateHomeTime()};
 function customSheet(){openSheet(`<h3>Custom duration</h3><p class="muted">Between 1 and 180 minutes.</p><input class="field" id="cMin" type="number" inputmode="numeric" min="1" max="180" value="${S.lastMin}"><div class="btns"><button class="b2" data-x>Cancel</button><button class="b1" id="cOk">Set</button></div>`,el=>{const i=el.querySelector('#cMin');setTimeout(()=>i.focus(),300);el.querySelector('[data-x]').onclick=closeSheet;
   el.querySelector('#cOk').onclick=()=>{const v=Math.round(+i.value);if(!(v>=1&&v<=180)){toast('Choose 1 to 180 minutes');return}S.lastMin=v;save();closeSheet();updateHomeTime()}})}
@@ -148,7 +151,7 @@ const elapsed=t=>Math.max(0,(t.pausedAt??Date.now())-t.start-t.pausedTotal);
 const endAt=t=>t.start+t.pausedTotal+t.planned;
 const stageFor=p=>p<.1?0:p<.3?1:p<.55?2:p<.8?3:4;
 $('#plantBtn').onclick=async()=>{Snd.ac();if(T())return showFocus();
-  S.timer={sp:S.selected,tag:S.tag,planned:S.lastMin*MIN,start:Date.now(),pausedAt:null,pausedTotal:0,lastSeen:Date.now(),hiddenAt:null};save();
+  S.timer={sp:S.selected,tag:S.tag,mode:S.mode==='sw'?'sw':'timer',planned:S.mode==='sw'?SWMAX:S.lastMin*MIN,start:Date.now(),pausedAt:null,pausedTotal:0,lastSeen:Date.now(),hiddenAt:null};save();
   Snd.play('plant');buzz(20);showFocus();Snd.ambient(S.settings.ambient);
   if(S.settings.notify&&'Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch(e){}}};
 function showFocus(){const t=T();if(!t)return;$('#focus').classList.add('on');$('#tabs').classList.add('hide');lastStage=-1;
@@ -157,12 +160,12 @@ function showFocus(){const t=T();if(!t)return;$('#focus').classList.add('on');$(
   let qi=Math.floor(Math.random()*QUOTES.length);const q=$('#quote');q.textContent=QUOTES[qi];clearInterval(quoteI);quoteI=setInterval(()=>{q.style.opacity=0;setTimeout(()=>{qi=(qi+1)%QUOTES.length;q.textContent=QUOTES[qi];q.style.opacity=1},500)},20000);
   setCoins();tick();clearInterval(tickI);tickI=setInterval(tick,250);schedule()}
 function schedule(){clearTimeout(doneT);const t=T();if(!t||t.pausedAt)return;doneT=setTimeout(tick,Math.max(0,endAt(t)-Date.now())+30)}
-function tick(){const t=T();if(!t)return;const e=elapsed(t),p=Math.min(1,e/t.planned);
+function tick(){const t=T();if(!t)return;const sw=isSW(t),e=elapsed(t),p=Math.min(1,e/(sw?SWFULL:t.planned));
   if(!t.pausedAt&&Date.now()>=endAt(t))return complete();
-  $('#focusTimer').textContent=clock(t.planned-e);$('#fRing').innerHTML=ringSVG(p,false,true);$('#focus').classList.toggle('paused',!!t.pausedAt);
+  $('#focusTimer').textContent=sw?clock(Math.floor(e/1000)*1000):clock(t.planned-e);$('#fRing').innerHTML=ringSVG(sw?(e%(60*MIN))/(60*MIN):p,false,true);$('#focus').classList.toggle('paused',!!t.pausedAt);
   const st=stageFor(p);if(st!==lastStage){const tb=$('#focusTree');tb.innerHTML=treeSVG(t.sp,st,false);if(lastStage>=0){tb.classList.remove('pop');void tb.offsetWidth;tb.classList.add('pop');buzz(10)}lastStage=st}
-  $('#focusMeta').textContent=`${STAGE_NAMES[st]} · ${SP[t.sp].name} · ${dur(t.planned/MIN)} session`;
-  const inCancel=e<10000&&!t.pausedAt;$('#giveBtn').textContent=inCancel?`Cancel (${Math.ceil((10000-e)/1000)})`:'Give up';
+  $('#focusMeta').textContent=sw?`${STAGE_NAMES[st]} · ${SP[t.sp].name} · Stopwatch, tap Stop when you're done`:`${STAGE_NAMES[st]} · ${SP[t.sp].name} · ${dur(t.planned/MIN)} session`;
+  const inCancel=e<10000&&!t.pausedAt;$('#giveBtn').textContent=inCancel?`Cancel (${Math.ceil((10000-e)/1000)})`:sw?'Stop':'Give up';
   $('#pauseBtn').textContent=t.pausedAt?'Resume':'Pause';
   if(Date.now()-hb>1000&&!document.hidden){hb=Date.now();t.lastSeen=hb;save()}}
 function stopLoops(){clearInterval(tickI);clearTimeout(doneT);clearInterval(quoteI);tickI=null;Snd.stopAmb()}
@@ -170,15 +173,17 @@ function hideFocus(){stopLoops();$('#focus').classList.remove('on');$('#tabs').c
 $('#pauseBtn').onclick=()=>{const t=T();if(!t)return;buzz(10);if(t.pausedAt){t.pausedTotal+=Date.now()-t.pausedAt;t.pausedAt=null;Snd.ambient(S.settings.ambient);toast('Resumed')}else{t.pausedAt=Date.now();Snd.stopAmb();toast('Paused. Your tree is waiting.')}save();schedule();tick()};
 $('#giveBtn').onclick=async()=>{const t=T();if(!t)return;const e=elapsed(t);
   if(e<10000&&!t.pausedAt){S.timer=null;save();hideFocus();toast('Session cancelled. Nothing was planted.');renderHome();return}
+  if(isSW(t)){if(e<MIN){const d=await ask({title:'Stop now?',body:"Sessions under 1 minute are too short to plant a tree. Stop and discard this one?",ok:'Discard',cancel:'Keep going',danger:true});if(d&&T()){S.timer=null;save();hideFocus();toast('Stopwatch stopped. Nothing was planted.');renderHome()}return}
+    return complete(Date.now())}
   const ok=await ask({title:'Give up?',body:`Your ${SP[t.sp].name.toLowerCase()} will wither and you won't earn coins. You've focused for ${clock(e)}.`,ok:'Give up',cancel:'Keep growing',danger:true});
   if(ok&&T())fail('gave up',Date.now())};
 $('#ambBtn').onclick=()=>{const o=['off','rain','stream','wind'];S.settings.ambient=o[(o.indexOf(S.settings.ambient)+1)%o.length];save();$('#ambBtn').innerHTML=S.settings.ambient==='off'?I.mute:I.sound;
   const t=T();if(t&&!t.pausedAt)Snd.ambient(S.settings.ambient);else Snd.stopAmb();toast(S.settings.ambient==='off'?'Ambient sound off':`Ambient: ${S.settings.ambient}`)};
 let newTreeId=null;
-function record(t,status,endT,focusMs,reason){const min=t.planned/MIN;const coins=status==='done'?coinsFor(min):0;
-  const s={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),sp:t.sp,tag:t.tag,start:t.start,end:endT,planned:min,focusMs,status,coins,reason:reason||''};
+function record(t,status,endT,focusMs,reason){const min=isSW(t)?focusMs/MIN:t.planned/MIN;const coins=status==='done'?coinsFor(min):0;
+  const s={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),sp:t.sp,tag:t.tag,mode:isSW(t)?'sw':'timer',start:t.start,end:endT,planned:min,focusMs,status,coins,reason:reason||''};
   S.sessions.push(s);if(coins){S.coins+=coins;S.tx.unshift({t:Date.now(),a:coins,l:`${SP[t.sp].name} grown · ${dur(min)}`})}S.timer=null;save();return s}
-function complete(){const t=T();if(!t)return;const s=record(t,'done',endAt(t),t.planned);newTreeId=s.id;hideFocus();Snd.play('done');buzz([30,60,30]);notify(s);showResult(s)}
+function complete(at){const t=T();if(!t)return;const sw=isSW(t),fm=sw?Math.min(t.planned,elapsed(t)):t.planned,end=sw&&at?at:endAt(t);const s=record(t,'done',end,fm);newTreeId=s.id;hideFocus();Snd.play('done');buzz([30,60,30]);notify(s);showResult(s)}
 function fail(reason,at){const t=T();if(!t)return;const fm=Math.min(t.planned,Math.max(0,(at??Date.now())-t.start-t.pausedTotal));const s=record(t,'dead',at??Date.now(),fm,reason);hideFocus();Snd.play('fail');buzz(60);showResult(s)}
 function notify(s){if(!S.settings.notify)return;toast(`${SP[s.sp].name} fully grown! +${s.coins} coins`);
   if(document.hidden&&'Notification' in window&&Notification.permission==='granted'){try{new Notification('Your tree has grown',{body:`${dur(s.planned)} of focus. +${s.coins} coins.`})}catch(e){}}}
@@ -229,7 +234,7 @@ $('#land').onclick=e=>{const g=e.target.closest('[data-id]');if(g){buzz(6);sessi
 $('#fDead').addEventListener('click',e=>{const g=e.target.closest('.deadRow [data-id]');if(g)sessionSheet(g.dataset.id)});
 function sessionSheet(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;const sp=SP[s.sp],ok=s.status==='done';
   openSheet(`<div style="display:flex;gap:14px;align-items:center"><div style="width:90px;height:100px;flex:none">${treeSVG(s.sp,ok?4:3,!ok)}</div><div><h3>${esc(sp.name)}</h3><div class="muted" style="font-weight:800">${ok?'Grown successfully':'Withered'}</div></div></div>
-  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Planned</span><b>${dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagColor(s.tag)};margin-right:6px"></span>${esc(s.tag)}</b><span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Left the app':'Gave up'}</b>`}</div><div class="btns"><button class="b1" data-x>Close</button></div>`,el=>el.querySelector('[data-x]').onclick=closeSheet)}
+  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Mode</span><b>${s.mode==='sw'?'Stopwatch':'Timer · '+dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagColor(s.tag)};margin-right:6px"></span>${esc(s.tag)}</b><span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Left the app':'Gave up'}</b>`}</div><div class="btns"><button class="b1" data-x>Close</button></div>`,el=>el.querySelector('[data-x]').onclick=closeSheet)}
 
 // ================= statistics =================
 const ST={kind:'week',off:0,cal:0};

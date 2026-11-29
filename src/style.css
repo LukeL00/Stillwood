@@ -66,7 +66,11 @@ body.dark .disc{background:radial-gradient(circle at 50% 35%,#3c4a3f 0,#2f3d33 6
 @keyframes sway{50%{transform:rotate(1.6deg)}}
 .treeTap{position:absolute;inset:13%;border-radius:50%}
 .swapHint{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);background:rgba(255,255,255,.92);color:#2d3a31;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;white-space:nowrap;pointer-events:none}
-.timer{font-size:clamp(52px,16vw,68px);font-weight:800;text-align:center;letter-spacing:.02em;font-variant-numeric:tabular-nums;line-height:1;margin-top:18px}
+.timer{font-size:clamp(52px,16vw,68px);font-weight:800;text-align:center;letter-spacing:.02em;font-variant-numeric:tabular-nums;line-height:1;margin-top:12px}
+.modeSeg{width:min(240px,70vw);margin:16px auto 0;background:rgba(255,255,255,.16)}
+.modeSeg button{color:rgba(255,255,255,.85);min-height:36px}
+.modeSeg button.on{background:#fff;color:var(--brand2)}
+.swNote{text-align:center;margin:14px 28px 0;font-weight:700;font-size:15px;opacity:.9}
 .presets{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 16px 0}
 .chip{min-height:38px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.16);font-weight:800;font-size:14px;transition:background .2s,transform .15s}
 .chip.on{background:#fff;color:var(--brand2)}
