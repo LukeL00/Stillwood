@@ -439,7 +439,7 @@ const TAGC=['#ffd166','#7cc6fe','#ff8fa3','#b8a1ff','#8be0a4','#ffb26b','#9ad0c2
 const QUOTES=['Stay with it. Your tree is listening.','Small roots, steady growth.','Phone down, mind up.','One task. One tree.','The quiet work is the real work.','Breathe, then keep going.','Every minute is a new ring in the trunk.','Let the noise settle like leaves.'];
 const defaults=()=>({v:1,coins:0,owned:['oak'],decor:[],decorShown:[],selected:'oak',sessions:[],tx:[],timer:null,
   tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4}],tag:'Focus',lastMin:25,mode:'timer',resetAt:0,showDead:false,
-  settings:{defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,strict:true,grace:10,name:''}});
+  settings:{defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,name:''}});
 let S, memOnly=false;
 function merge(d,o){if(!o||typeof o!=='object')return d;for(const k in d){if(o[k]===undefined)o[k]=d[k];else if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))o[k]=merge(d[k],o[k])}return o}
 function load(){try{const r=localStorage.getItem(KEY);S=r?merge(defaults(),JSON.parse(r)):defaults()}catch(e){S=defaults();memOnly=true}}
@@ -628,14 +628,11 @@ function showResult(s){const r=$('#result'),ok=s.status==='done',sp=SP[s.sp];r.c
   r.querySelector('#rAgain').onclick=()=>close('home');r.querySelector('#rForest').onclick=()=>close(ok?'forest':'home')}
 document.addEventListener('visibilitychange',()=>{const t=T();if(!t)return;
   if(document.hidden){t.hiddenAt=Date.now();t.lastSeen=t.hiddenAt;save();return}
-  const h=t.hiddenAt;t.hiddenAt=null;save();if(!h||t.pausedAt)return tick();
-  const g=S.settings.grace*1000;
-  if(S.settings.strict&&endAt(t)>h+g&&Date.now()>h+g)return fail('left',h+g);tick();schedule()});
+  // Leaving the app or locking the screen never harms the tree: the timer keeps running on real time.
+  t.hiddenAt=null;save();tick();schedule()});
 window.addEventListener('pagehide',()=>{const t=T();if(t){t.lastSeen=Date.now();save()}});
 function restore(){const t=T();if(!t)return;if(t.pausedAt)return showFocus();
-  const last=t.hiddenAt||t.lastSeen||t.start,g=S.settings.grace*1000;t.hiddenAt=null;
-  if(S.settings.strict){if(endAt(t)<=last+g){if(Date.now()>=endAt(t))return complete()}else if(Date.now()>last+g)return fail('left',last+g)}
-  showFocus()}
+  t.hiddenAt=null;showFocus()}
 
 // ================= forest =================
 const F={kind:'day',off:0};
@@ -741,8 +738,7 @@ function renderSettings(){const st=S.settings;const sel=(k,opts)=>`<select class
   const tog=(k,l,sub)=>`<button class="rowi" data-tog="${k}"><span><span class="lbl">${l}</span>${sub?`<span class="sub">${sub}</span>`:''}</span>${sw(st[k])}</button>`;
   $('#setList').innerHTML=`<div class="gtitle">Profile</div><div class="group"><button class="rowi" id="setName"><span><span class="lbl">Display name</span><span class="sub">${st.name?esc(st.name):'Not set · no account needed'}</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button></div>
   <div class="gtitle">Timer</div><div class="group"><div class="rowi"><span><span class="lbl">Default duration</span><span class="sub">Used when Stillwood opens</span></span><span class="stepper"><button data-step="-5" aria-label="Decrease">−</button><b>${dur(st.defaultMin)}</b><button data-step="5" aria-label="Increase">+</button></span></div>
-  ${tog('allowPause','Allow pausing','Show a pause button during sessions')}${tog('strict','Strict mode','Tree withers if you leave Stillwood mid-session')}
-  <div class="rowi"><span><span class="lbl">Grace period</span><span class="sub">Time allowed away before withering</span></span>${sel('grace',[[5,'5 seconds'],[10,'10 seconds'],[30,'30 seconds'],[60,'1 minute'],[180,'3 minutes']])}</div>
+  ${tog('allowPause','Allow pausing','Show a pause button during sessions')}
   <button class="rowi" id="setTags"><span><span class="lbl">Tags</span><span class="sub">${S.tags.map(t=>esc(t.n)).join(', ')}</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button></div>
   <div class="gtitle">Sound and feedback</div><div class="group">${tog('sound','Sound effects','Planting, coins and completion chimes')}
   <div class="rowi"><span><span class="lbl">Ambient sound</span><span class="sub">Plays while you focus</span></span>${sel('ambient',[['off','Off'],['rain','Rain'],['stream','Stream'],['wind','Wind']])}</div>
@@ -764,7 +760,7 @@ $('#setList').addEventListener('click',async e=>{const st=S.settings;const t=e.t
     el.querySelector('#rf').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{el.querySelector('#rT').value=rd.result};rd.readAsText(f)};
     el.querySelector('#rOk').onclick=()=>{try{const o=JSON.parse(el.querySelector('#rT').value);const d=o&&o.data;if(!d||!Array.isArray(d.sessions)||typeof d.coins!=='number')throw 0;d.sessions=d.sessions.filter(s=>s&&SP[s.sp]&&typeof s.start==='number');d.owned=(d.owned||[]).filter(x=>SP[x]);if(!d.owned.includes('oak'))d.owned.unshift('oak');if(!SP[d.selected])d.selected='oak';d.decor=(d.decor||[]).filter(x=>DECOR.some(k=>k.id===x));d.decorShown=(d.decorShown||[]).filter(x=>d.decor.includes(x));d.timer=null;d.resetAt=Date.now();S=merge(defaults(),d);save();closeSheet();applyTheme();renderSettings();toast(`Restored ${S.sessions.length} sessions`)}catch(_){toast('That doesn’t look like a Stillwood backup')}}});
   if(e.target.closest('#rst')){const ok=await ask({title:'Reset all data?',body:'This permanently deletes your forest, statistics, coins and purchases. Make a backup first if you might want them back.'+(syncOn()?' Your GitHub backup will be cleared too.':'')+'',ok:'Delete everything',danger:true});if(ok){S=defaults();S.resetAt=Date.now();save();applyTheme();renderSettings();toast('All data reset')}}});
-$('#setList').addEventListener('change',e=>{const s=e.target.closest('[data-sel]');if(!s)return;const k=s.dataset.sel;S.settings[k]=k==='grace'?+s.value:s.value;save();if(k==='ambient'&&!T())Snd.ambient(s.value,3000)});
+$('#setList').addEventListener('change',e=>{const s=e.target.closest('[data-sel]');if(!s)return;const k=s.dataset.sel;S.settings[k]=s.value;save();if(k==='ambient'&&!T())Snd.ambient(s.value,3000)});
 
 // ================= GitHub backup & sync =================
 // Config (incl. token) lives in its own key on this device only; it is never written into backups.

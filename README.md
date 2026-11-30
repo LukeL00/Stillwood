@@ -2,7 +2,7 @@
 
 Grow a quiet forest, one focus session at a time.
 
-Stillwood is a focus timer. Plant a seed, put your phone down, and a tree grows while you work. Finish the session and the tree joins your forest and you earn coins. Give up, or leave the app for too long, and the tree withers.
+Stillwood is a focus timer. Plant a seed, put your phone down, and a tree grows while you work. Finish the session and the tree joins your forest and you earn coins. Give up and the tree withers. Switching apps or locking your screen is fine: the timer keeps going.
 
 **Open and install:** https://lukel00.github.io/Stillwood/
 
@@ -18,7 +18,7 @@ Once it's installed, Stillwood opens full screen and works offline.
 
 - Focus timer with a draggable ring (10–120 min), preset lengths, and custom lengths from 1 to 180 minutes
 - Stopwatch mode: count up from zero, tap Stop whenever you're done, and that time is saved (1 min minimum, stops itself at 3 hours)
-- Pause and resume, a 10-second cancel window, and a strict mode with a grace period you set
+- Pause and resume, and a 10-second cancel window. Switching apps or locking your screen never kills the tree; the timer keeps running
 - 12 tree species, each growing through five stages (seed → mature), plus a withered state
 - Coins: 1 per minute you complete, plus a 20% bonus for sessions of 60 minutes or more
 - Shop for trees and forest decorations, with a full coin history
