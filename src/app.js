@@ -274,27 +274,28 @@ function drawChart(){const W=chartEl.clientWidth,H=chartEl.clientHeight;if(!W)re
 const chartRO=new ResizeObserver(drawChart);chartRO.observe(chartEl);
 // ================= compare (week vs week / month vs month) =================
 function tagMin(a,b,tag){let m=0;if(b<=a)return 0;done().forEach(s=>{if(tag!=='all'&&s.tag!==tag)return;const o=Math.min(s.end,b)-Math.max(s.start,a);if(o>0)m+=o});return m/MIN}
-const pStart=(unit,off)=>unit==='week'?addDays(sow(Date.now()),off*7):som(Date.now(),off);
+const pStart=(unit,off)=>unit==='day'?addDays(sod(Date.now()),off):unit==='week'?addDays(sow(Date.now()),off*7):som(Date.now(),off);
 const shortDur=v=>v>=60?(v/60).toFixed(v>=600?0:1).replace(/\.0$/,'')+'h':Math.round(v)+'m';
 let CMP=null;
 function renderCompare(){const c=S.cmp;const used=[...new Set([...S.tags.map(t=>t.n),...done().map(s=>s.tag)])];
   if(c.tag==null)c.tag=done().some(s=>s.tag==='Study')?'Study':'all';if(c.tag!=='all'&&!used.includes(c.tag))c.tag='all';
-  const unit=c.unit,tag=c.tag,now=Date.now(),W=unit==='week'?'week':'month';
+  const unit=c.unit,tag=c.tag,now=Date.now(),W=unit,D=unit==='day',curW=D?'today':`this ${W}`,prevW=D?'yesterday':`last ${W}`,pointW=D?'this time yesterday':`this point last ${W}`,cap=s=>s[0].toUpperCase()+s.slice(1);
   const per=[];for(let i=-7;i<=0;i++){const a=pStart(unit,i),b=pStart(unit,i+1);per.push({a,b,v:tagMin(a,Math.min(b,now),tag),cur:i===0})}
   const cur=per[7],prev=per[6],same=tagMin(prev.a,Math.min(prev.b,prev.a+(now-cur.a)),tag);
   const past=per.slice(0,7),avg=past.reduce((x,p)=>x+p.v,0)/7,best=per.reduce((m,p)=>p.v>m.v?p:m,per[0]);
-  const days=(a,b)=>{const out=[];let run=0;for(let t=a;t<b;t=addDays(t,1)){run+=tagMin(t,Math.min(addDays(t,1),now),tag);out.push(t<=now?run:null)}return out};
-  CMP={unit,per,avg,curLine:days(cur.a,cur.b),prevLine:days(prev.a,prev.b),todayIdx:Math.floor((sod(now)-cur.a)/DAY)};
+  const step=t=>D?t+3600000:addDays(t,1);
+  const days=(a,b)=>{const out=[];let run=0;for(let t=a;t<b;t=step(t)){run+=tagMin(t,Math.min(step(t),now),tag);out.push(t<=now?run:null)}return out};
+  CMP={unit,per,avg,curLine:days(cur.a,cur.b),prevLine:days(prev.a,prev.b),todayIdx:D?Math.floor((now-cur.a)/3600000):Math.floor((sod(now)-cur.a)/DAY)};
   const what=tag==='all'?'focus':esc(tag);const diff=cur.v-same;
-  const delta=!cur.v&&!same?`<div class="delta">Nothing logged yet this ${W} or by this point last ${W}</div>`:`<div class="delta ${diff>=0?'up':'down'}">${diff>=0?'▲':'▼'} ${dur(Math.abs(diff))} ${diff>=0?'ahead of':'behind'} this point last ${W} (${dur(same)})</div>`;
-  $('#cmp').innerHTML=`<div class="cmpCtl"><div class="seg" id="cmpUnit"><button data-u="week" class="${unit==='week'?'on':''}">Weeks</button><button data-u="month" class="${unit==='month'?'on':''}">Months</button></div>
+  const delta=!cur.v&&!same?`<div class="delta">Nothing logged yet ${curW} or by ${pointW}</div>`:`<div class="delta ${diff>=0?'up':'down'}">${diff>=0?'▲':'▼'} ${dur(Math.abs(diff))} ${diff>=0?'ahead of':'behind'} ${pointW} (${dur(same)})</div>`;
+  $('#cmp').innerHTML=`<div class="cmpCtl"><div class="seg" id="cmpUnit"><button data-u="day" class="${unit==='day'?'on':''}">Days</button><button data-u="week" class="${unit==='week'?'on':''}">Weeks</button><button data-u="month" class="${unit==='month'?'on':''}">Months</button></div>
     <select class="sel" id="cmpTag" aria-label="Tag to compare"><option value="all">All tags</option>${used.map(t=>`<option value="${esc(t)}" ${t===tag?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
-    <div class="cmpHead"><b>${dur(cur.v)}</b><span>of ${what} this ${W} so far</span>${delta}<div class="muted small" style="font-weight:700">Last ${W} in total: ${dur(prev.v)}</div></div>
-    <div class="lgd"><span><i></i>This ${W}</span><span><i class="d"></i>Last ${W}</span><span class="muted">running total</span></div>
+    <div class="cmpHead"><b>${dur(cur.v)}</b><span>of ${what} ${curW} so far</span>${delta}<div class="muted small" style="font-weight:700">${cap(prevW)} in total: ${dur(prev.v)}</div></div>
+    <div class="lgd"><span><i></i>${cap(curW)}</span><span><i class="d"></i>${cap(prevW)}</span><span class="muted">running total</span></div>
     <div class="fig" id="cmpLine" style="height:170px"></div>
     <h3 class="cmpSub">Last 8 ${W}s</h3>
     <div class="fig" id="cmpBars" style="height:170px"></div>
-    <div class="grid3"><div class="kpi sm"><b>${dur(avg)}</b><span>Average ${W}</span></div><div class="kpi sm"><b>${dur(best.v)}</b><span>Best: ${unit==='week'?fmtD(best.a,{day:'numeric',month:'short'}):fmtD(best.a,{month:'short'})}</span></div><div class="kpi sm"><b>${dur(per.reduce((x,p)=>x+p.v,0))}</b><span>Total, 8 ${W}s</span></div></div>`;
+    <div class="grid3"><div class="kpi sm"><b>${dur(avg)}</b><span>Average ${W}</span></div><div class="kpi sm"><b>${dur(best.v)}</b><span>Best: ${D?fmtD(best.a,{weekday:'short',day:'numeric'}):unit==='week'?fmtD(best.a,{day:'numeric',month:'short'}):fmtD(best.a,{month:'short'})}</span></div><div class="kpi sm"><b>${dur(per.reduce((x,p)=>x+p.v,0))}</b><span>Total, 8 ${W}s</span></div></div>`;
   cmpLineRO.observe($('#cmpLine'));cmpBarsRO.observe($('#cmpBars'));drawCmp()}
 function drawCmp(){if(!CMP)return;const lf=$('#cmpLine'),bf=$('#cmpBars');if(!lf||!bf)return;
   {const W=lf.clientWidth,H=lf.clientHeight;if(W){const n=Math.max(CMP.curLine.length,CMP.prevLine.length),fin=Math.max(...CMP.curLine.filter(v=>v!=null),...CMP.prevLine,0);
@@ -305,14 +306,14 @@ function drawCmp(){if(!CMP)return;const lf=$('#cmpLine'),bf=$('#cmpBars');if(!lf
     const path=(arr)=>arr.map((v,i)=>v==null?'':`${i&&arr[i-1]!=null?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
     s+=`<path d="${path(CMP.prevLine)}" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-dasharray="5 4" opacity=".8"/><path d="${path(CMP.curLine)}" fill="none" stroke="var(--brand)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
     const ti=Math.min(CMP.todayIdx,CMP.curLine.length-1),tv=CMP.curLine[ti];if(tv!=null)s+=`<circle cx="${x(ti)}" cy="${y(tv)}" r="5" fill="var(--brand)" stroke="var(--card2)" stroke-width="2"/>`;
-    const lab=CMP.unit==='week'?['M','T','W','T','F','S','S']:null;for(let i=0;i<n;i++){const t=lab?lab[i]:((i+1)%7===1?String(i+1):'');if(t)s+=`<text x="${x(i)}" y="${H-5}" text-anchor="middle" font-size="11" fill="var(--ink2)" font-weight="700">${t}</text>`}
+    const lab=CMP.unit==='week'?['M','T','W','T','F','S','S']:null;for(let i=0;i<n;i++){const t=CMP.unit==='day'?(i%6===0?pad(i):''):lab?lab[i]:((i+1)%7===1?String(i+1):'');if(t)s+=`<text x="${x(i)}" y="${H-5}" text-anchor="middle" font-size="11" fill="var(--ink2)" font-weight="700">${t}</text>`}
     lf.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${s}</svg>`}}}
   {const W=bf.clientWidth,H=bf.clientHeight;if(W){const d=CMP.per,mx=Math.max(...d.map(p=>p.v),CMP.avg,0);
     if(!mx)bf.innerHTML=`<div class="empty" style="padding-top:50px">Nothing logged in the last 8 ${CMP.unit}s.</div>`;else{
     const L=8,B=22,T=18,w=(W-L*2)/d.length,bw=Math.min(34,w*.6),y=v=>T+(H-B-T)*(1-v/mx);let s=CMP.avg>0?`<line x1="${L}" x2="${W-L}" y1="${y(CMP.avg)}" y2="${y(CMP.avg)}" stroke="var(--honey)" stroke-width="2" stroke-dasharray="5 4"/>`:'';
     d.forEach((p,i)=>{const cx=L+i*w+w/2,h=Math.max(p.v?3:0,H-B-y(p.v));s+=`<rect x="${cx-bw/2}" y="${H-B-h}" width="${bw}" height="${h}" rx="5" fill="var(--brand)" opacity="${p.cur?1:.45}"><title>${dur(p.v)}</title></rect>`;
       if(p.v&&W>=300)s+=`<text x="${cx}" y="${H-B-h-5}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink)">${shortDur(p.v)}</text>`;
-      const lb=p.cur?(CMP.unit==='week'?'This':'Now'):CMP.unit==='week'?fmtD(p.a,{day:'numeric',month:'numeric'}):fmtD(p.a,{month:'short'});if(W>=330||i%2===1||p.cur)s+=`<text x="${cx}" y="${H-5}" text-anchor="middle" font-size="11" font-weight="${p.cur?900:700}" fill="var(--ink2)">${lb}</text>`});
+      const lb=p.cur?(CMP.unit==='day'?'Today':CMP.unit==='week'?'This':'Now'):CMP.unit==='day'?fmtD(p.a,{weekday:'short'}):CMP.unit==='week'?fmtD(p.a,{day:'numeric',month:'numeric'}):fmtD(p.a,{month:'short'});if(W>=330||i%2===1||p.cur)s+=`<text x="${cx}" y="${H-5}" text-anchor="middle" font-size="11" font-weight="${p.cur?900:700}" fill="var(--ink2)">${lb}</text>`});
     bf.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${s}</svg>`}}}}
 const cmpLineRO=new ResizeObserver(()=>drawCmp()),cmpBarsRO=new ResizeObserver(()=>drawCmp());
 $('#cmp').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;S.cmp.unit=b.dataset.u;save();buzz(6);renderCompare()});
