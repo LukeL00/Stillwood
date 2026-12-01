@@ -23,6 +23,7 @@ Once it's installed, Stillwood opens full screen and works offline.
 - Coins: 1 per minute you complete, plus a 20% bonus for sessions of 60 minutes or more
 - Shop for trees and forest decorations, with a full coin history
 - 3D-style forest by day, week, month or year; tap a tree to see its session
+- Compare: this week vs last week (or this month vs last month) at the same point in time, running-total chart, last 8 weeks or months, filterable by tag such as Study
 - Statistics: period totals and trends, bar charts, tag and tree breakdowns, calendar history, all-time records
 - Tags, ambient sounds (rain, stream, wind), haptics, light/dark theme, backup and restore
 

@@ -232,3 +232,13 @@ textarea.field{min-height:140px;font-family:ui-monospace,monospace;font-size:12p
 @keyframes grow{from{transform:scale(.3);transform-origin:50% 100%;opacity:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (min-width:700px){.view .pad{max-width:620px;margin:0 auto}.shopGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* compare */
+.cmpCtl{display:flex;gap:8px;align-items:center}.cmpCtl .seg{flex:1;background:var(--card)}.cmpCtl .seg button.on{background:var(--card2)}
+.cmpHead{margin:14px 0 4px}.cmpHead b{display:block;font-size:34px;font-weight:900;line-height:1.1}.cmpHead span{font-weight:700;color:var(--ink2)}
+.delta{font-weight:800;font-size:14px;margin:6px 0 2px}.delta.up{color:var(--brand)}.delta.down{color:var(--danger)}
+.lgd{display:flex;gap:16px;font-size:12px;font-weight:800;color:var(--ink2);margin:10px 0 2px}
+.lgd i{display:inline-block;width:18px;height:0;border-top:3px solid var(--brand);vertical-align:middle;margin-right:6px}.lgd i.d{border-top:2px dashed var(--ink2)}
+.cmpSub{font-size:15px;font-weight:900;margin:14px 0 2px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.kpi.sm{background:var(--card);padding:10px}.kpi.sm b{font-size:17px}.kpi.sm span{font-size:12px}
