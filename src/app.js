@@ -4,6 +4,10 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='stillwood-v1', MIN=60000, DAY=86400000;
 const TAGC=['#ffd166','#7cc6fe','#ff8fa3','#b8a1ff','#8be0a4','#ffb26b','#9ad0c2','#f7a8e0'];
+const PALETTE=['#ffd166','#ffb26b','#ff8a65','#e5484d','#ff8fa3','#f7a8e0','#b8a1ff','#7b6cf6','#7cc6fe','#3b82f6','#5fd3e0','#9ad0c2','#8be0a4','#3fa96b','#c49a6c','#8d99a6'];
+const isHex=v=>/^#[0-9a-f]{6}$/i.test(v||'');
+const tcol=t=>t&&isHex(t.col)?t.col:TAGC[((t&&t.c!=null)?t.c:6)%TAGC.length];
+const freeColour=()=>PALETTE.find(c=>!S.tags.some(t=>tcol(t).toLowerCase()===c))||PALETTE[S.tags.length%PALETTE.length];
 const QUOTES=['Stay with it. Your tree is listening.','Small roots, steady growth.','Phone down, mind up.','One task. One tree.','The quiet work is the real work.','Breathe, then keep going.','Every minute is a new ring in the trunk.','Let the noise settle like leaves.'];
 const defaults=()=>({v:1,coins:0,owned:['oak'],decor:[],decorShown:[],selected:'oak',sessions:[],tx:[],timer:null,
   tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4}],tag:'Focus',lastMin:25,mode:'timer',resetAt:0,cmp:{unit:'week',tag:null},showDead:false,
@@ -27,7 +31,7 @@ const soy=(t,n=0)=>new Date(new Date(t).getFullYear()+n,0,1).getTime();
 const fmtD=(t,o)=>new Date(t).toLocaleDateString('en-GB',o);
 const fmtT=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const done=()=>S.sessions.filter(s=>s.status==='done');
-const tagColor=n=>{const t=S.tags.find(x=>x.n===n);return TAGC[(t?t.c:6)%TAGC.length]};
+const tagColor=n=>tcol(S.tags.find(x=>x.n===n));
 const coinsFor=min=>Math.max(1,Math.floor(min+(min>=60?min*0.2:0)+1e-6));
 const SWMAX=180*MIN, SWFULL=25*MIN, isSW=t=>t&&t.mode==='sw';
 function range(kind,off){const now=Date.now();let a,b,label;
@@ -130,13 +134,22 @@ function renderMiniGrove(){const list=done().slice(-14);const W=400,H=70;let s=`
   $('#miniGrove').innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax meet">${s}</svg>`}
 function renderTagPill(){$('#tagName').textContent=S.tag;$('#tagPill').style.setProperty('--tagc',tagColor(S.tag))}
 $('#tagPill').onclick=()=>tagSheet();
-function tagSheet(){const draw=el=>{el.querySelector('.tagList').innerHTML=S.tags.map(t=>`<button class="tagBtn ${t.n===S.tag?'on':''}" data-t="${esc(t.n)}"><i style="background:${TAGC[t.c%TAGC.length]}"></i>${esc(t.n)}</button>`).join('')};
+function tagSheet(){const draw=el=>{el.querySelector('.tagList').innerHTML=S.tags.map(t=>`<button class="tagBtn ${t.n===S.tag?'on':''}" data-t="${esc(t.n)}"><i style="background:${tcol(t)}"></i>${esc(t.n)}</button>`).join('')};
   openSheet(`<h3>What are you focusing on?</h3><p class="muted small">Tags group your sessions in Statistics.</p><div class="tagList"></div><div class="btns"><button class="b2" id="mTags">Manage tags</button><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
   el.querySelector('.tagList').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;S.tag=b.dataset.t;save();renderTagPill();draw(el);buzz(6)};el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#mTags').onclick=manageTags})}
-function manageTags(){const draw=el=>{el.querySelector('#tl').innerHTML=S.tags.map((t,i)=>`<li><span style="display:flex;gap:10px;align-items:center"><i style="width:12px;height:12px;border-radius:50%;background:${TAGC[t.c%TAGC.length]}"></i>${esc(t.n)}</span>${S.tags.length>1?`<button class="b2" style="min-height:36px;padding:0 12px;border-radius:10px;font-weight:800" data-del="${i}">Remove</button>`:''}</li>`).join('')};
-  openSheet(`<h3>Tags</h3><ul class="txl" id="tl"></ul><div style="display:flex;gap:8px;margin-top:14px"><input class="field" id="newTag" maxlength="18" placeholder="New tag name"><button class="b1" id="addTag" style="border-radius:12px;padding:0 16px;font-weight:900">Add</button></div><div class="btns"><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
-  el.querySelector('#tl').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const [r]=S.tags.splice(+b.dataset.del,1);if(S.tag===r.n)S.tag=S.tags[0].n;save();draw(el);renderTagPill()};
-  el.querySelector('#addTag').onclick=()=>{const v=el.querySelector('#newTag').value.trim();if(!v)return toast('Type a tag name');if(S.tags.some(t=>t.n.toLowerCase()===v.toLowerCase()))return toast('That tag already exists');const used=S.tags.map(t=>t.c);let c=0;while(used.includes(c)&&c<7)c++;S.tags.push({n:v,c});save();el.querySelector('#newTag').value='';draw(el);toast(`Added “${v}”`)};
+function swatches(sel,key){return `<div class="swatches">${PALETTE.map(c=>`<button class="swc ${c===sel?'on':''}" style="background:${c}" data-pick="${key}" data-c="${c}" aria-label="Colour ${c}"></button>`).join('')}<label class="swc custom ${PALETTE.includes(sel)?'':'on'}" aria-label="Custom colour" style="${PALETTE.includes(sel)?'':`--cc:${sel}`}"><input type="color" value="${sel}" data-pick="${key}"></label></div>`}
+function manageTags(){let open=null,newCol=freeColour();
+  const draw=el=>{el.querySelector('#tl').innerHTML=S.tags.map((t,i)=>`<li class="tagRow"><button class="colDot" style="background:${tcol(t)}" data-open="${i}" aria-label="Change colour of ${esc(t.n)}"></button><span class="tagName">${esc(t.n)}</span>${S.tags.length>1?`<button class="b2 rm" data-del="${i}">Remove</button>`:''}</li>${open===i?`<li class="pickRow">${swatches(tcol(t),i)}</li>`:''}`).join('');
+    el.querySelector('#newDot').style.background=newCol;el.querySelector('#newPick').innerHTML=open==='new'?swatches(newCol,'new'):''};
+  const setCol=(key,c,el)=>{if(!isHex(c))return;c=c.toLowerCase();if(key==='new'){newCol=c}else{const t=S.tags[+key];if(!t)return;t.col=c;t.at=Date.now();save();renderTagPill();if(cur==='stats')renderStats()}buzz(6);draw(el)};
+  openSheet(`<h3>Tags</h3><p class="muted small">Tap a colour dot to change it.</p><ul class="txl" id="tl"></ul>
+  <div class="addRow"><button class="colDot" id="newDot" data-open="new" aria-label="Colour for new tag"></button><input class="field" id="newTag" maxlength="18" placeholder="New tag name"><button class="b1" id="addTag">Add</button></div><div id="newPick"></div>
+  <div class="btns"><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
+  el.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){const k=o.dataset.open==='new'?'new':+o.dataset.open;open=open===k?null:k;draw(el);return}
+    const pk=e.target.closest('button[data-pick]');if(pk){setCol(pk.dataset.pick,pk.dataset.c,el);return}
+    const d=e.target.closest('[data-del]');if(d){const [r]=S.tags.splice(+d.dataset.del,1);if(S.tag===r.n)S.tag=S.tags[0].n;open=null;save();draw(el);renderTagPill();return}});
+  el.addEventListener('change',e=>{const inp=e.target.closest('input[type=color][data-pick]');if(inp)setCol(inp.dataset.pick,inp.value,el)});
+  el.querySelector('#addTag').onclick=()=>{const v=el.querySelector('#newTag').value.trim();if(!v)return toast('Type a tag name');if(S.tags.some(t=>t.n.toLowerCase()===v.toLowerCase()))return toast('That tag already exists');S.tags.push({n:v,col:newCol,at:Date.now()});save();el.querySelector('#newTag').value='';open=null;newCol=freeColour();draw(el);toast(`Added “${v}”`)};
   el.querySelector('[data-x]').onclick=()=>{closeSheet();if(cur==='prefs')renderSettings()}})}
 $('#treeTap').onclick=()=>speciesSheet();
 function speciesSheet(){openSheet(`<h3>Choose your tree</h3><div class="pickGrid">${SPECIES.map(s=>{const own=S.owned.includes(s.id);return `<button class="pick ${s.id===S.selected?'on':''} ${own?'':'lock'}" data-s="${s.id}"><div class="pv">${treeSVG(s.id,4,false)}</div>${s.name}${own?'':`<div class="price" style="justify-content:center">${COIN}${s.price}</div>`}</button>`}).join('')}</div><p class="muted small" style="text-align:center;margin-top:12px">Locked trees can be bought in the Shop.</p>`,el=>{
@@ -388,7 +401,7 @@ const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,''))
 const ghHeaders=tok=>({Authorization:`Bearer ${tok}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
 function ghErr(st){return new Error(st===401?'GitHub rejected the token. It may have expired, so reconnect with a new one.':st===403?'The token can’t write to this repo. Give it Contents: Read and write.':st===404?'Repo not found, or the token can’t see it.':`GitHub error ${st}`)}
 async function ghFile(method,body){const r=await fetch(`https://api.github.com/repos/${SY.repo}/contents/${FILE}`,{method,cache:'no-store',headers:{...ghHeaders(SY.token),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});return r}
-const fp=d=>JSON.stringify([d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,d.owned,d.decor,d.decorShown,(d.tags||[]).map(t=>t.n)]);
+const fp=d=>JSON.stringify([d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,d.owned,d.decor,d.decorShown,(d.tags||[]).map(t=>t.n+(t.col||t.c))]);
 function mergeData(L,R){
   R=merge(defaults(),R);
   const keepLocal={settings:L.settings,timer:L.timer,lastMin:L.lastMin,mode:L.mode,selected:L.selected,tag:L.tag,showDead:L.showDead,cmp:L.cmp};
@@ -399,7 +412,7 @@ function mergeData(L,R){
   L.owned=[...new Set([...L.owned,...R.owned.filter(x=>SP[x])])];
   L.decor=[...new Set([...L.decor,...R.decor.filter(x=>DECOR.some(d=>d.id===x))])];
   L.decorShown=[...new Set([...L.decorShown,...R.decorShown.filter(x=>L.decor.includes(x))])];
-  R.tags.forEach(t=>{if(t&&t.n&&!L.tags.some(x=>x.n===t.n))L.tags.push(t)});
+  R.tags.forEach(t=>{if(!t||!t.n)return;const l=L.tags.find(x=>x.n===t.n);if(!l)L.tags.push(t);else if((t.at||0)>(l.at||0)){l.col=t.col;l.at=t.at}});
   L.coins=L.tx.reduce((a,t)=>a+t.a,0);return L}
 let syncing=false,syncT=null;
 function scheduleSync(ms=15000){if(!syncOn())return;clearTimeout(syncT);syncT=setTimeout(()=>sync(),ms)}
