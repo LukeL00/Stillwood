@@ -255,3 +255,10 @@ textarea.field{min-height:140px;font-family:ui-monospace,monospace;font-size:12p
 .swc.custom::after{content:"+";position:absolute;inset:0;display:grid;place-items:center;font-weight:900;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .swc.custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 .addRow{display:flex;gap:8px;align-items:center;margin-top:14px}.addRow .b1{border-radius:12px;padding:0 16px;font-weight:900;min-height:48px}
+
+/* tap-for-details tooltips */
+.tip{position:absolute;top:-4px;z-index:3;display:flex;flex-direction:column;gap:1px;background:var(--ink);color:var(--card);border-radius:12px;padding:7px 11px;font-size:12px;font-weight:700;line-height:1.35;pointer-events:none;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.25);animation:tipIn .16s ease-out}
+.tip b{font-size:17px;font-weight:900}.tip b.inl{font-size:13px}
+.tip .tt{display:flex;align-items:center;gap:6px}.tip .tt i{width:8px;height:8px;border-radius:50%;flex:none}
+@keyframes tipIn{from{opacity:0;transform:translateY(4px)}}
+.hint{font-size:12px;font-weight:700;color:var(--ink2);margin:6px 0 0;text-align:center}

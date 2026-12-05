@@ -24,6 +24,7 @@ Once it's installed, Stillwood opens full screen and works offline.
 - Shop for trees and forest decorations, with a full coin history
 - 3D-style forest by day, week, month or year; tap a tree to see its session
 - Compare: today vs yesterday, this week vs last week, or this month vs last month, at the same point in time, running-total chart, last 8 weeks or months, filterable by tag such as Study
+- Tap any bar (or the running-total chart) to see the exact time for that hour, day, week or month, with a breakdown by tag
 - Statistics: period totals and trends, bar charts, tag and tree breakdowns, calendar history, all-time records
 - Tags with colours you choose (16 swatches or any custom colour); new tags pick an unused colour
 - Ambient sounds (rain, stream, wind), haptics, light/dark theme, backup and restore
