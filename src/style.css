@@ -262,3 +262,21 @@ textarea.field{min-height:140px;font-family:ui-monospace,monospace;font-size:12p
 .tip .tt{display:flex;align-items:center;gap:6px}.tip .tt i{width:8px;height:8px;border-radius:50%;flex:none}
 @keyframes tipIn{from{opacity:0;transform:translateY(4px)}}
 .hint{font-size:12px;font-weight:700;color:var(--ink2);margin:6px 0 0;text-align:center}
+
+/* ---------- Christmas theme ---------- */
+body.xmas{--field1:#2c6e52;--field2:#143d2d;--berry:#c8394b;--grass:#eef4f7;--grass2:#dfe9ee;--grassSide:#a07a52;--grassSide2:#86613d;--sky:#d4e6ef}
+body.xmas.dark{--field1:#173d2f;--field2:#0a1c15;--grass:#cdd9df;--grass2:#bccad1;--grassSide:#5f4935;--grassSide2:#4b3a2a;--sky:#12222c}
+body.xmas .tab.on{color:var(--berry)}
+body.xmas .bigbtn,body.xmas .chip.on,body.xmas .solid{color:#b8323f}
+body.xmas .disc{background:radial-gradient(circle at 50% 35%,#fbfdfe 0,#eef4f7 60%,#d9e6ec 100%)}
+body.xmas.dark .disc{background:radial-gradient(circle at 50% 35%,#3a4a50 0,#2f3d43 60%,#28343a 100%)}
+body.xmas .disc .mound{background:radial-gradient(ellipse at 50% 22%,#fff 0 38%,transparent 40%),radial-gradient(ellipse at 50% 30%,var(--soil),var(--soil2))}
+.gifts{display:none;position:absolute;left:6%;right:6%;bottom:13%;height:auto;pointer-events:none}
+body.xmas .gifts{display:block}
+.snow{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.snow i{position:absolute;top:-10px;border-radius:50%;background:#fff;animation:snowfall linear infinite;will-change:transform}
+@keyframes snowfall{0%{transform:translate(0,-10px)}50%{transform:translate(var(--sx),50vh)}100%{transform:translate(0,105vh)}}
+.twk{animation:twinkle 2.4s ease-in-out infinite}
+@keyframes twinkle{50%{opacity:.45}}
+body.xmas .result:not(.fail){background:linear-gradient(180deg,var(--field1),var(--field2))}
+@media (prefers-reduced-motion:reduce){.snow{display:none}}

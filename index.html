@@ -281,6 +281,24 @@ textarea.field{min-height:140px;font-family:ui-monospace,monospace;font-size:12p
 @keyframes tipIn{from{opacity:0;transform:translateY(4px)}}
 .hint{font-size:12px;font-weight:700;color:var(--ink2);margin:6px 0 0;text-align:center}
 
+/* ---------- Christmas theme ---------- */
+body.xmas{--field1:#2c6e52;--field2:#143d2d;--berry:#c8394b;--grass:#eef4f7;--grass2:#dfe9ee;--grassSide:#a07a52;--grassSide2:#86613d;--sky:#d4e6ef}
+body.xmas.dark{--field1:#173d2f;--field2:#0a1c15;--grass:#cdd9df;--grass2:#bccad1;--grassSide:#5f4935;--grassSide2:#4b3a2a;--sky:#12222c}
+body.xmas .tab.on{color:var(--berry)}
+body.xmas .bigbtn,body.xmas .chip.on,body.xmas .solid{color:#b8323f}
+body.xmas .disc{background:radial-gradient(circle at 50% 35%,#fbfdfe 0,#eef4f7 60%,#d9e6ec 100%)}
+body.xmas.dark .disc{background:radial-gradient(circle at 50% 35%,#3a4a50 0,#2f3d43 60%,#28343a 100%)}
+body.xmas .disc .mound{background:radial-gradient(ellipse at 50% 22%,#fff 0 38%,transparent 40%),radial-gradient(ellipse at 50% 30%,var(--soil),var(--soil2))}
+.gifts{display:none;position:absolute;left:6%;right:6%;bottom:13%;height:auto;pointer-events:none}
+body.xmas .gifts{display:block}
+.snow{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.snow i{position:absolute;top:-10px;border-radius:50%;background:#fff;animation:snowfall linear infinite;will-change:transform}
+@keyframes snowfall{0%{transform:translate(0,-10px)}50%{transform:translate(var(--sx),50vh)}100%{transform:translate(0,105vh)}}
+.twk{animation:twinkle 2.4s ease-in-out infinite}
+@keyframes twinkle{50%{opacity:.45}}
+body.xmas .result:not(.fail){background:linear-gradient(180deg,var(--field1),var(--field2))}
+@media (prefers-reduced-motion:reduce){.snow{display:none}}
+
 </style>
 </head>
 <body>
@@ -295,7 +313,7 @@ textarea.field{min-height:140px;font-family:ui-monospace,monospace;font-size:12p
     <div class="homeHead" id="homeHead">Start planting today!</div>
     <div class="stage" id="homeStage">
       <svg class="ringsvg" id="ring" viewBox="0 0 300 300"></svg>
-      <div class="disc"><div class="mound"></div></div>
+      <div class="disc"><div class="mound"></div><svg class="gifts" viewBox="0 0 100 26" aria-hidden="true"><rect x="6" y="11" width="15" height="13" rx="2" fill="#d94152"/><rect x="12" y="11" width="3" height="13" fill="#f2c94c"/><rect x="6" y="16" width="15" height="3" fill="#f2c94c"/><path d="M13.5 11q-6-6-2.5-7q2.5 0 2.5 7q0-7 2.5-7q3.5 1-2.5 7" fill="#f2c94c"/><rect x="80" y="14" width="13" height="10" rx="2" fill="#2f7a4f"/><rect x="85" y="14" width="3" height="10" fill="#fff"/><rect x="80" y="17.5" width="13" height="3" fill="#fff"/></svg></div>
       <div class="treeBox" id="homeTree"></div>
       <button class="treeTap" id="treeTap" aria-label="Choose tree species"></button>
       <span class="swapHint" id="swapHint">Oak · tap to change</span>
@@ -360,7 +378,7 @@ textarea.field{min-height:140px;font-family:ui-monospace,monospace;font-size:12p
   <div class="quote" id="quote"></div>
   <div class="stage" id="focusStage">
     <svg class="ringsvg" id="fRing" viewBox="0 0 300 300"></svg>
-    <div class="disc"><div class="mound"></div></div>
+    <div class="disc"><div class="mound"></div><svg class="gifts" viewBox="0 0 100 26" aria-hidden="true"><rect x="6" y="11" width="15" height="13" rx="2" fill="#d94152"/><rect x="12" y="11" width="3" height="13" fill="#f2c94c"/><rect x="6" y="16" width="15" height="3" fill="#f2c94c"/><path d="M13.5 11q-6-6-2.5-7q2.5 0 2.5 7q0-7 2.5-7q3.5 1-2.5 7" fill="#f2c94c"/><rect x="80" y="14" width="13" height="10" rx="2" fill="#2f7a4f"/><rect x="85" y="14" width="3" height="10" fill="#fff"/><rect x="80" y="17.5" width="13" height="3" fill="#fff"/></svg></div>
     <div class="treeBox" id="focusTree"></div>
   </div>
   <div class="timer" id="focusTimer">25:00</div>
@@ -387,13 +405,21 @@ const SPECIES = [
   {id:'lavender',name:'Lavender',price:800,kind:'bush',trunk:'#6f8f55',leaf:'#a48ad8',leaf2:'#8a6fc6',hi:'#c9b6f0',desc:'A fragrant little bush that calms the mind.'},
   {id:'palm',name:'Palm',price:900,kind:'palm',trunk:'#b88b5a',leaf:'#4fae6a',leaf2:'#3b9257',hi:'#76cc8a',desc:'A holiday in every session.'},
   {id:'acacia',name:'Acacia',price:1100,kind:'flat',trunk:'#7a5a3c',leaf:'#8fae4a',leaf2:'#76953c',hi:'#b5cd6a',desc:'Wide canopy, golden savannah light.'},
+  {id:'xmasfir',name:'Christmas Fir',price:300,kind:'cone',trunk:'#6b4a33',leaf:'#2f7a4f',leaf2:'#215f3d',hi:'#4f9f6c',festive:true,desc:'Always dressed for the holidays, with baubles and a golden star.'},
   {id:'frost',name:'Frost Pine',price:1400,kind:'snow',trunk:'#6c5440',leaf:'#4f8f8c',leaf2:'#3d7774',hi:'#79b4b0',desc:'Crisp, quiet and snow-dusted.'},
 ];
 const DECOR = [
+  {id:'snowman',name:'Snowman',price:250},{id:'gifts',name:'Gift Pile',price:180},
   {id:'rock',name:'Mossy Rock',price:120},{id:'mush',name:'Mushrooms',price:150},
   {id:'flowers',name:'Flower Bed',price:200},{id:'lantern',name:'Lantern',price:260},
   {id:'bench',name:'Bench',price:320},{id:'pond',name:'Little Pond',price:450},
 ];
+let FESTIVE=false;
+// Baubles + star placed in each canopy's own coordinates (before scaling)
+const DECO={round:{b:[[-14,-14],[10,-30],[16,-12],[-4,-38],[2,-20],[-20,-26],[22,-24]],s:[0,-56]},maple:{b:[[-14,-12],[12,-30],[16,-12],[-6,-38],[0,-22],[-20,-24]],s:[0,-56]},cone:{b:[[-9,-24],[7,-36],[-16,-4],[14,-6],[1,-14],[-3,-46],[19,-2]],s:[0,-65]},snow:{b:[[-9,-24],[7,-36],[-16,-4],[14,-6],[1,-14]],s:[0,-65]},tall:{b:[[-9,-18],[8,-32],[0,-48],[7,-10],[-7,-40]],s:[0,-64]},willow:{b:[[-18,-20],[10,-30],[20,-16],[-4,-36],[-24,-10]],s:[0,-47]},flat:{b:[[-24,-20],[14,-24],[-4,-31],[26,-19],[6,-38]],s:[6,-45]},bush:{b:[[-18,-38],[11,-40],[-4,-36]],s:[0,-54]}};
+const BAUB=['#d94152','#f2c94c','#ffffff','#d94152','#5aa9e6','#f2c94c','#ffffff'];
+function starG(x,y,r=6){let pts='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;pts+=`${(x+rr*Math.cos(a)).toFixed(1)},${(y+rr*Math.sin(a)).toFixed(1)} `}return `<polygon points="${pts}" fill="#f7d154" stroke="#e2a92a" stroke-width="1" stroke-linejoin="round"/>`}
+function decoG(kind){const d=DECO[kind];if(!d)return '';return d.b.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="3.4" fill="${BAUB[i%BAUB.length]}" class="${i%3===0?'twk':''}"/><circle cx="${x-1}" cy="${y-1.2}" r="1" fill="#fff" opacity=".75"/>`).join('')+starG(d.s[0],d.s[1],7)}
 const SP = Object.fromEntries(SPECIES.map(s=>[s.id,s]));
 const DEADC = {trunk:'#6b5a48',leaf:'#b39a74',leaf2:'#9a8160',hi:'#c9b48e',dots:null};
 const STAGE_NAMES = ['Seed','Sprout','Young plant','Growing tree','Mature tree'];
@@ -423,7 +449,7 @@ function trunk(sp,c,h,w){
 }
 // stage 0-4, dead boolean; returns inner <g> anchored at (50,110) in a 100x120 viewBox
 function treeG(id,stage,dead){
-  const sp=SP[id]||SP.oak; const c=dead?DEADC:sp;
+  const sp=SP[id]||SP.oak; const c=dead?DEADC:sp; const deck=!dead&&stage>=3&&(FESTIVE||sp.festive);
   if(stage<=0) return `<ellipse cx="50" cy="108" rx="13" ry="4" fill="#000" opacity=".12"/><ellipse cx="50" cy="104" rx="6" ry="4.5" fill="#9a6b3f"/><path d="M48 101 q2 -2 4 0" stroke="#c99a68" stroke-width="1.4" fill="none"/>`;
   if(stage===1) return `<ellipse cx="50" cy="109" rx="12" ry="3.5" fill="#000" opacity=".12"/><path d="M50 110 V94" stroke="${dead?c.trunk:'#6aa84f'}" stroke-width="2.6" stroke-linecap="round"/><path d="M50 96 q-10 -2 -11 -9 q8 0 11 7z" fill="${c.leaf}"/><path d="M50 94 q9 -4 11 -11 q-9 1 -11 9z" fill="${c.leaf2}"/>`;
   const sc=[0,0,.45,.72,1][stage];
@@ -433,14 +459,14 @@ function treeG(id,stage,dead){
     body=`<path d="M0 0 Q6 ${-h*0.5} 2 ${-h}" stroke="${c.trunk}" stroke-width="${3+sc*3}" fill="none" stroke-linecap="round"/>`;
     for(let y=-6;y>-h+4;y-=6)body+=`<path d="M${-2-sc*2+(-y/h)*4} ${y} h${4+sc*4}" stroke="#000" opacity=".15" stroke-width="1.2"/>`;
     const fr=[[-30,4],[-22,-12],[0,-18],[22,-12],[30,4]];
-    body+=`<g transform="translate(2 ${-h}) scale(${sc+0.15})">`+fr.map(([x,y],i)=>`<path d="M0 0 Q${x*0.5} ${y-10} ${x} ${y}" stroke="${i%2?c.leaf2:c.leaf}" stroke-width="7" fill="none" stroke-linecap="round"/>`).join('')+(dead?'':'<circle cx="-3" cy="3" r="3" fill="#7a5a3c"/><circle cx="3" cy="4" r="3" fill="#6b4e33"/>')+`</g>`;
+    body+=`<g transform="translate(2 ${-h}) scale(${sc+0.15})">`+fr.map(([x,y],i)=>`<path d="M0 0 Q${x*0.5} ${y-10} ${x} ${y}" stroke="${i%2?c.leaf2:c.leaf}" stroke-width="7" fill="none" stroke-linecap="round"/>`).join('')+(dead?'':'<circle cx="-3" cy="3" r="3" fill="#7a5a3c"/><circle cx="3" cy="4" r="3" fill="#6b4e33"/>')+(deck?starG(0,-4,7)+`<circle cx="-20" cy="-6" r="3" fill="#d94152"/><circle cx="20" cy="-4" r="3" fill="#f2c94c"/>`:'')+`</g>`;
   } else if(sp.kind==='cactus'){
     const s=sc+0.1;
-    body=`<g transform="scale(${s})"><rect x="-9" y="-56" width="18" height="56" rx="9" fill="${c.leaf}"/><rect x="0" y="-56" width="9" height="56" rx="4.5" fill="${c.leaf2}"/>`+(stage>=3?`<path d="M-9 -24 h-9 a5 5 0 0 1 -5 -5 v-12 a5 5 0 0 1 10 0 v7 h4" fill="${c.leaf}"/><path d="M9 -32 h8 a5 5 0 0 0 5 -5 v-9 a5 5 0 0 0 -10 0 v4 h-3" fill="${c.leaf2}"/>`:'')+`<path d="M-4 -50 v44 M3 -48 v42" stroke="${c.hi}" stroke-width="1.2" opacity=".7"/>`+(stage===4&&!dead?`<circle cx="0" cy="-58" r="5" fill="${sp.dots}"/><circle cx="0" cy="-58" r="2" fill="#ffe07a"/>`:'')+`</g>`;
+    body=`<g transform="scale(${s})"><rect x="-9" y="-56" width="18" height="56" rx="9" fill="${c.leaf}"/><rect x="0" y="-56" width="9" height="56" rx="4.5" fill="${c.leaf2}"/>`+(stage>=3?`<path d="M-9 -24 h-9 a5 5 0 0 1 -5 -5 v-12 a5 5 0 0 1 10 0 v7 h4" fill="${c.leaf}"/><path d="M9 -32 h8 a5 5 0 0 0 5 -5 v-9 a5 5 0 0 0 -10 0 v4 h-3" fill="${c.leaf2}"/>`:'')+`<path d="M-4 -50 v44 M3 -48 v42" stroke="${c.hi}" stroke-width="1.2" opacity=".7"/>`+(deck?starG(0,-64,7)+`<circle cx="-5" cy="-34" r="3" fill="#d94152"/><circle cx="5" cy="-20" r="3" fill="#f2c94c"/><circle cx="-4" cy="-10" r="3" fill="#fff"/>`:stage===4&&!dead?`<circle cx="0" cy="-58" r="5" fill="${sp.dots}"/><circle cx="0" cy="-58" r="2" fill="#ffe07a"/>`:'')+`</g>`;
   } else {
     const th=[0,0,14,24,30][stage]*(sp.kind==='tall'?1.25:sp.kind==='flat'?1.5:1)*(sp.kind==='bush'?0:1);
     const tw=[0,0,2.2,3.6,5][stage];
-    body=(th?trunk(sp,c,th,tw):'')+`<g transform="translate(0 ${-th+2}) scale(${sc})">${canopy(sp,c)}</g>`;
+    body=(th?trunk(sp,c,th,tw):'')+`<g transform="translate(0 ${-th+2}) scale(${sc})">${canopy(sp,c)}${deck?decoG(sp.kind):''}</g>`;
     if(sp.kind==='flat'&&th)body=`<path d="M0 ${-th*0.6} L${-10*sc} ${-th-2}" stroke="${c.trunk}" stroke-width="${tw*0.8}"/><path d="M0 ${-th*0.5} L${10*sc} ${-th}" stroke="${c.trunk}" stroke-width="${tw*0.7}"/>`+body;
   }
   const tilt=dead?'rotate(-7)':'';
@@ -455,6 +481,8 @@ function decorG(id){
     case 'flowers':return `<ellipse cx="50" cy="110" rx="20" ry="4" fill="#6fae58"/>`+[[38,'#ff8fb1'],[46,'#ffd84a'],[54,'#9ec5ff'],[62,'#ff8fb1']].map(([x,f],i)=>`<path d="M${x} 110 v-${10+i%2*4}" stroke="#4f9a4a" stroke-width="1.6"/><circle cx="${x}" cy="${100-i%2*4}" r="3.6" fill="${f}"/><circle cx="${x}" cy="${100-i%2*4}" r="1.3" fill="#fff6c8"/>`).join('');
     case 'lantern':return `<ellipse cx="50" cy="110" rx="10" ry="3" fill="#000" opacity=".12"/><rect x="48.5" y="80" width="3" height="30" fill="#4a4a48"/><rect x="43" y="68" width="14" height="14" rx="3" fill="#4a4a48"/><rect x="45.5" y="70.5" width="9" height="9" rx="2" fill="#ffd56a"/><circle cx="50" cy="75" r="11" fill="#ffd56a" opacity=".18"/><path d="M42 68 l8-6 8 6z" fill="#3a3a38"/>`;
     case 'bench':return `<ellipse cx="50" cy="110" rx="22" ry="3.5" fill="#000" opacity=".12"/><rect x="30" y="94" width="40" height="5" rx="2" fill="#a8774a"/><rect x="30" y="84" width="40" height="4" rx="2" fill="#a8774a"/><rect x="33" y="88" width="3" height="22" fill="#5a4636"/><rect x="64" y="88" width="3" height="22" fill="#5a4636"/>`;
+    case 'snowman':return `<ellipse cx="50" cy="110" rx="16" ry="3.5" fill="#000" opacity=".12"/><circle cx="50" cy="98" r="12" fill="#f8fbfd"/><circle cx="50" cy="80" r="8.5" fill="#f8fbfd"/><path d="M41 98a12 12 0 0 0 20 8" stroke="#d6e3ea" stroke-width="3" fill="none"/><circle cx="47" cy="78" r="1.2" fill="#2d3a31"/><circle cx="53" cy="78" r="1.2" fill="#2d3a31"/><path d="M50 80.5l6 1.5-6 1z" fill="#f08a3c"/><path d="M42 87q8 4 16 0v3q-8 4-16 0z" fill="#d94152"/><rect x="55" y="88" width="3.4" height="9" rx="1.5" fill="#d94152"/><circle cx="50" cy="94" r="1.3" fill="#2d3a31"/><circle cx="50" cy="100" r="1.3" fill="#2d3a31"/><path d="M38 92l-9-6M62 92l9-6" stroke="#7a5a3c" stroke-width="2" stroke-linecap="round"/>`;
+    case 'gifts':return `<ellipse cx="50" cy="110" rx="22" ry="3.5" fill="#000" opacity=".12"/><rect x="30" y="94" width="20" height="16" rx="2" fill="#d94152"/><rect x="38" y="94" width="4" height="16" fill="#f2c94c"/><rect x="30" y="100" width="20" height="4" fill="#f2c94c"/><rect x="49" y="88" width="20" height="22" rx="2" fill="#2f7a4f"/><rect x="57" y="88" width="4" height="22" fill="#fff"/><path d="M59 88q-8-8-4-10q4 0 4 10q0-10 4-10q4 2-4 10" fill="#fff"/><rect x="40" y="102" width="14" height="8" rx="1.5" fill="#f2c94c"/><rect x="46" y="102" width="3" height="8" fill="#d94152"/>`;
     case 'pond':return `<ellipse cx="50" cy="106" rx="28" ry="9" fill="#7a6a52"/><ellipse cx="50" cy="105" rx="25" ry="7.5" fill="#6cc0d8"/><ellipse cx="42" cy="103" rx="8" ry="2" fill="#bfe8f2" opacity=".8"/><ellipse cx="60" cy="107" rx="5" ry="2" fill="#5fae5a"/><circle cx="60" cy="106" r="1.5" fill="#ff8fb1"/>`;
   }
   return '';
@@ -472,10 +500,11 @@ const PALETTE=['#ffd166','#ffb26b','#ff8a65','#e5484d','#ff8fa3','#f7a8e0','#b8a
 const isHex=v=>/^#[0-9a-f]{6}$/i.test(v||'');
 const tcol=t=>t&&isHex(t.col)?t.col:TAGC[((t&&t.c!=null)?t.c:6)%TAGC.length];
 const freeColour=()=>PALETTE.find(c=>!S.tags.some(t=>tcol(t).toLowerCase()===c))||PALETTE[S.tags.length%PALETTE.length];
+const XQUOTES=['Cosy focus, warm results.','Quiet as fresh snow.','One more session, then cocoa.','Small lights make a bright tree.','Wrap up this task like a gift.'];
 const QUOTES=['Stay with it. Your tree is listening.','Small roots, steady growth.','Phone down, mind up.','One task. One tree.','The quiet work is the real work.','Breathe, then keep going.','Every minute is a new ring in the trunk.','Let the noise settle like leaves.'];
 const defaults=()=>({v:1,coins:0,owned:['oak'],decor:[],decorShown:[],selected:'oak',sessions:[],tx:[],timer:null,
   tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4}],tag:'Focus',lastMin:25,mode:'timer',resetAt:0,cmp:{unit:'week',tag:null},showDead:false,
-  settings:{defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,name:''}});
+  settings:{festive:'auto',defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,name:''}});
 let S, memOnly=false;
 function merge(d,o){if(!o||typeof o!=='object')return d;for(const k in d){if(o[k]===undefined)o[k]=d[k];else if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))o[k]=merge(d[k],o[k])}return o}
 function load(){try{const r=localStorage.getItem(KEY);S=r?merge(defaults(),JSON.parse(r)):defaults()}catch(e){S=defaults();memOnly=true}}
@@ -532,7 +561,7 @@ function openSheet(html,mount,onCancel){const sh=$('#sheet');sh.innerHTML='<div 
 function closeSheet(){$('#scrim').classList.remove('on');$('#sheet').classList.remove('on');const c=sheetCancel;sheetCancel=null;c&&c()}
 $('#scrim').onclick=closeSheet;
 function ask({title,body,ok='OK',danger=false,cancel='Cancel'}){return new Promise(res=>{openSheet(`<h3>${title}</h3><p class="muted">${body}</p><div class="btns"><button class="b2" data-x>${cancel}</button><button class="${danger?'b3':'b1'}" data-ok>${ok}</button></div>`,el=>{el.querySelector('[data-x]').onclick=()=>closeSheet();el.querySelector('[data-ok]').onclick=()=>{sheetCancel=null;closeSheet();res(true)}},()=>res(false))})}
-function leaves(n=26,cols=['#8fd07a','#5fae5a','#ffd166','#f3a7bf']){for(let i=0;i<n;i++){const l=document.createElement('div');l.className='leaf';l.style.left=Math.random()*100+'vw';l.style.setProperty('--dx',(Math.random()*120-60)+'px');l.style.setProperty('--r',(Math.random()*720-360)+'deg');l.style.animationDuration=(1.8+Math.random()*1.6)+'s';l.style.animationDelay=Math.random()*.6+'s';l.innerHTML=`<svg viewBox="0 0 20 20"><path d="M10 1C4 6 3 13 10 19C17 13 16 6 10 1Z" fill="${cols[i%cols.length]}"/></svg>`;document.body.appendChild(l);setTimeout(()=>l.remove(),4200)}}
+function leaves(n=26,cols=['#8fd07a','#5fae5a','#ffd166','#f3a7bf']){if(FESTIVE)cols=['#ffffff','#d94152','#f2c94c','#e8f3f8','#8fd07a'];for(let i=0;i<n;i++){const l=document.createElement('div');l.className='leaf';l.style.left=Math.random()*100+'vw';l.style.setProperty('--dx',(Math.random()*120-60)+'px');l.style.setProperty('--r',(Math.random()*720-360)+'deg');l.style.animationDuration=(1.8+Math.random()*1.6)+'s';l.style.animationDelay=Math.random()*.6+'s';l.innerHTML=`<svg viewBox="0 0 20 20"><path d="M10 1C4 6 3 13 10 19C17 13 16 6 10 1Z" fill="${cols[i%cols.length]}"/></svg>`;document.body.appendChild(l);setTimeout(()=>l.remove(),4200)}}
 function sw(on){return `<span class="sw ${on?'on':''}"></span>`}
 const COIN=COIN_SVG;
 function setCoins(animateFrom){const els=[$('#coinVal'),$('#fCoins')];const to=S.coins;const sh=$('#shopCoins');
@@ -540,7 +569,10 @@ function setCoins(animateFrom){const els=[$('#coinVal'),$('#fCoins')];const to=S
   const t0=performance.now(),D=900;const step=now=>{const p=Math.min(1,(now-t0)/D),v=Math.round(animateFrom+(to-animateFrom)*(1-(1-p)**3));els.forEach(e=>e.textContent=v);if(sh)sh.innerHTML=COIN+`<span>${v}</span>`;if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
 function flyCoins(fromEl,toEl,n=8){const a=fromEl.getBoundingClientRect(),b=toEl.getBoundingClientRect();for(let i=0;i<n;i++){const c=document.createElement('div');c.className='flyCoin';c.innerHTML=COIN;c.style.left=(a.left+a.width/2-11+(Math.random()*40-20))+'px';c.style.top=(a.top+a.height/2-11)+'px';document.body.appendChild(c);setTimeout(()=>{c.style.transform=`translate(${b.left+b.width/2-(a.left+a.width/2)}px,${b.top+b.height/2-(a.top+a.height/2)}px) scale(.7)`;c.style.opacity='.2'},30+i*70);setTimeout(()=>c.remove(),1000+i*70)}
   setTimeout(()=>{toEl.classList.remove('bump');void toEl.offsetWidth;toEl.classList.add('bump');Snd.play('coin')},700)}
-function applyTheme(){const t=S.settings.theme;const dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.body.classList.toggle('dark',dark)}
+function festiveNow(){const f=S.settings.festive||'auto';if(f!=='auto')return f==='on';const d=new Date(),m=d.getMonth();return m===11||(m===0&&d.getDate()<=6)}
+function setSnow(on){document.querySelectorAll('.snow').forEach(e=>e.remove());if(!on)return;['#v-home','#focus'].forEach(h=>{const host=$(h),sn=document.createElement('div');sn.className='snow';sn.setAttribute('aria-hidden','true');let s='';for(let i=0;i<34;i++){const z=2+Math.random()*5;s+=`<i style="left:${(Math.random()*100).toFixed(1)}%;width:${z.toFixed(1)}px;height:${z.toFixed(1)}px;opacity:${(.45+Math.random()*.5).toFixed(2)};animation-duration:${(8+Math.random()*9).toFixed(1)}s;animation-delay:-${(Math.random()*16).toFixed(1)}s;--sx:${(Math.random()*50-25).toFixed(0)}px"></i>`}sn.innerHTML=s;host.prepend(sn)})}
+function applyTheme(){const t=S.settings.theme;const dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.body.classList.toggle('dark',dark);
+  const x=festiveNow();if(x!==FESTIVE||!!document.querySelector('.snow')!==x){FESTIVE=x;document.body.classList.toggle('xmas',x);setSnow(x)}}
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme)}catch(e){}
 
 // ================= icons & nav =================
@@ -591,7 +623,7 @@ function customSheet(){openSheet(`<h3>Custom duration</h3><p class="muted">Betwe
 function renderHome(){const sp=SP[S.selected]||SP.oak;$('#homeTree').innerHTML=treeSVG(sp.id,4,false,'sway');
   $('#swapHint').textContent=`${sp.name} · tap to change`;updateHomeTime();renderTagPill();setCoins();
   const r=range('day',0),today=done().filter(s=>inR(s,r));const nm=S.settings.name?esc(S.settings.name)+', ':'';
-  $('#homeHead').innerHTML=today.length?`Today: ${today.length} tree${today.length>1?'s':''} · ${durMs(today.reduce((a,s)=>a+s.focusMs,0))}`:(nm?`${nm}start planting today!`:'Start planting today!');
+  $('#homeHead').innerHTML=today.length?`Today: ${today.length} tree${today.length>1?'s':''} · ${durMs(today.reduce((a,s)=>a+s.focusMs,0))}`:(FESTIVE?`${nm?nm+', h':'H'}appy holidays. Start planting!`:nm?`${nm}start planting today!`:'Start planting today!');
   renderMiniGrove()}
 function renderMiniGrove(){const list=done().slice(-14);const W=400,H=70;let s=`<path d="M0 ${H} L0 46 Q100 26 200 40 T400 34 L400 ${H}Z" fill="rgba(255,255,255,.12)"/><path d="M0 ${H} L0 56 Q120 44 240 54 T400 50 L400 ${H}Z" fill="rgba(0,0,0,.08)"/>`;
   list.forEach((t,i)=>{const n=list.length,x=W/2+(i-(n-1)/2)*26+(i%2?6:-6),y=(i%2?38:44),h=i%2?30:36;s+=`<svg x="${x-h*.42}" y="${y-h*.9}" width="${h*.83}" height="${h}" viewBox="0 0 100 120">${treeG(t.sp,4,false)}</svg>`});
@@ -635,7 +667,7 @@ $('#plantBtn').onclick=async()=>{Snd.ac();if(T())return showFocus();
 function showFocus(){const t=T();if(!t)return;$('#focus').classList.add('on');$('#tabs').classList.add('hide');lastStage=-1;
   $('#fTag').innerHTML=`<span class="dot" style="background:${tagColor(t.tag)};width:10px;height:10px;border-radius:50%"></span>${esc(t.tag)}`;
   $('#pauseBtn').style.display=S.settings.allowPause?'':'none';$('#ambBtn').innerHTML=S.settings.ambient==='off'?I.mute:I.sound;
-  let qi=Math.floor(Math.random()*QUOTES.length);const q=$('#quote');q.textContent=QUOTES[qi];clearInterval(quoteI);quoteI=setInterval(()=>{q.style.opacity=0;setTimeout(()=>{qi=(qi+1)%QUOTES.length;q.textContent=QUOTES[qi];q.style.opacity=1},500)},20000);
+  const QL=FESTIVE?[...XQUOTES,...QUOTES]:QUOTES;let qi=Math.floor(Math.random()*QL.length);const q=$('#quote');q.textContent=QL[qi];clearInterval(quoteI);quoteI=setInterval(()=>{q.style.opacity=0;setTimeout(()=>{qi=(qi+1)%QL.length;q.textContent=QL[qi];q.style.opacity=1},500)},20000);
   setCoins();tick();clearInterval(tickI);tickI=setInterval(tick,250);schedule()}
 function schedule(){clearTimeout(doneT);const t=T();if(!t||t.pausedAt)return;doneT=setTimeout(tick,Math.max(0,endAt(t)-Date.now())+30)}
 function tick(){const t=T();if(!t)return;const sw=isSW(t),e=elapsed(t),p=Math.min(1,e/(sw?SWFULL:t.planned));
@@ -675,6 +707,7 @@ document.addEventListener('visibilitychange',()=>{const t=T();if(!t)return;
   if(document.hidden){t.hiddenAt=Date.now();t.lastSeen=t.hiddenAt;save();return}
   // Leaving the app or locking the screen never harms the tree: the timer keeps running on real time.
   t.hiddenAt=null;save();tick();schedule()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){const was=FESTIVE;applyTheme();if(was!==FESTIVE)RENDER[cur]()}});
 window.addEventListener('pagehide',()=>{const t=T();if(t){t.lastSeen=Date.now();save()}});
 function restore(){const t=T();if(!t)return;if(t.pausedAt)return showFocus();
   t.hiddenAt=null;showFocus()}
@@ -855,6 +888,7 @@ function renderSettings(){const st=S.settings;const sel=(k,opts)=>`<select class
   <div class="rowi"><span><span class="lbl">Ambient sound</span><span class="sub">Plays while you focus</span></span>${sel('ambient',[['off','Off'],['rain','Rain'],['stream','Stream'],['wind','Wind']])}</div>
   ${tog('notify','Completion alert','Banner, plus a system notification if allowed')}${tog('haptics','Haptic feedback','Vibration on supported phones')}</div>
   <div class="gtitle">Appearance</div><div class="seg" id="themeSeg">${[['system','System'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button data-th="${v}" class="${st.theme===v?'on':''}">${l}</button>`).join('')}</div>
+  <div class="group" style="margin-top:10px"><div class="rowi"><span><span class="lbl">Christmas theme</span><span class="sub">Snow, decorated trees and festive colours</span></span>${sel('festive',[['auto','Auto (Dec – 6 Jan)'],['on','On'],['off','Off']])}</div></div>
   <div class="gtitle">Backup and sync</div><div class="group">${syncRows()}</div>
   <div class="gtitle">Data</div><div class="group"><button class="rowi" id="bk"><span><span class="lbl">Copy backup as text</span><span class="sub">A manual copy you can keep anywhere</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi" id="rs"><span><span class="lbl">Restore from backup</span><span class="sub">Paste text or choose a file</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi danger" id="rst"><span class="lbl">Reset all data</span></button></div>
   <p class="muted small" style="text-align:center;margin:18px 10px">${memOnly?'Storage is unavailable in this browser, so data lasts only until you close the page.':'Everything is saved in this browser on this device. No account required.'}<br>${S.sessions.length} sessions · ${S.owned.length} trees owned</p>`}
@@ -871,7 +905,7 @@ $('#setList').addEventListener('click',async e=>{const st=S.settings;const t=e.t
     el.querySelector('#rf').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{el.querySelector('#rT').value=rd.result};rd.readAsText(f)};
     el.querySelector('#rOk').onclick=()=>{try{const o=JSON.parse(el.querySelector('#rT').value);const d=o&&o.data;if(!d||!Array.isArray(d.sessions)||typeof d.coins!=='number')throw 0;d.sessions=d.sessions.filter(s=>s&&SP[s.sp]&&typeof s.start==='number');d.owned=(d.owned||[]).filter(x=>SP[x]);if(!d.owned.includes('oak'))d.owned.unshift('oak');if(!SP[d.selected])d.selected='oak';d.decor=(d.decor||[]).filter(x=>DECOR.some(k=>k.id===x));d.decorShown=(d.decorShown||[]).filter(x=>d.decor.includes(x));d.timer=null;d.resetAt=Date.now();S=merge(defaults(),d);save();closeSheet();applyTheme();renderSettings();toast(`Restored ${S.sessions.length} sessions`)}catch(_){toast('That doesn’t look like a Stillwood backup')}}});
   if(e.target.closest('#rst')){const ok=await ask({title:'Reset all data?',body:'This permanently deletes your forest, statistics, coins and purchases. Make a backup first if you might want them back.'+(syncOn()?' Your GitHub backup will be cleared too.':'')+'',ok:'Delete everything',danger:true});if(ok){S=defaults();S.resetAt=Date.now();save();applyTheme();renderSettings();toast('All data reset')}}});
-$('#setList').addEventListener('change',e=>{const s=e.target.closest('[data-sel]');if(!s)return;const k=s.dataset.sel;S.settings[k]=s.value;save();if(k==='ambient'&&!T())Snd.ambient(s.value,3000)});
+$('#setList').addEventListener('change',e=>{const s=e.target.closest('[data-sel]');if(!s)return;const k=s.dataset.sel;S.settings[k]=s.value;save();if(k==='ambient'&&!T())Snd.ambient(s.value,3000);if(k==='festive'){applyTheme();renderHome();toast(FESTIVE?'Christmas theme on':'Christmas theme off')}});
 
 // ================= GitHub backup & sync =================
 // Config (incl. token) lives in its own key on this device only; it is never written into backups.

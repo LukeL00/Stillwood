@@ -8,10 +8,11 @@ const PALETTE=['#ffd166','#ffb26b','#ff8a65','#e5484d','#ff8fa3','#f7a8e0','#b8a
 const isHex=v=>/^#[0-9a-f]{6}$/i.test(v||'');
 const tcol=t=>t&&isHex(t.col)?t.col:TAGC[((t&&t.c!=null)?t.c:6)%TAGC.length];
 const freeColour=()=>PALETTE.find(c=>!S.tags.some(t=>tcol(t).toLowerCase()===c))||PALETTE[S.tags.length%PALETTE.length];
+const XQUOTES=['Cosy focus, warm results.','Quiet as fresh snow.','One more session, then cocoa.','Small lights make a bright tree.','Wrap up this task like a gift.'];
 const QUOTES=['Stay with it. Your tree is listening.','Small roots, steady growth.','Phone down, mind up.','One task. One tree.','The quiet work is the real work.','Breathe, then keep going.','Every minute is a new ring in the trunk.','Let the noise settle like leaves.'];
 const defaults=()=>({v:1,coins:0,owned:['oak'],decor:[],decorShown:[],selected:'oak',sessions:[],tx:[],timer:null,
   tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4}],tag:'Focus',lastMin:25,mode:'timer',resetAt:0,cmp:{unit:'week',tag:null},showDead:false,
-  settings:{defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,name:''}});
+  settings:{festive:'auto',defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,name:''}});
 let S, memOnly=false;
 function merge(d,o){if(!o||typeof o!=='object')return d;for(const k in d){if(o[k]===undefined)o[k]=d[k];else if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))o[k]=merge(d[k],o[k])}return o}
 function load(){try{const r=localStorage.getItem(KEY);S=r?merge(defaults(),JSON.parse(r)):defaults()}catch(e){S=defaults();memOnly=true}}
@@ -68,7 +69,7 @@ function openSheet(html,mount,onCancel){const sh=$('#sheet');sh.innerHTML='<div 
 function closeSheet(){$('#scrim').classList.remove('on');$('#sheet').classList.remove('on');const c=sheetCancel;sheetCancel=null;c&&c()}
 $('#scrim').onclick=closeSheet;
 function ask({title,body,ok='OK',danger=false,cancel='Cancel'}){return new Promise(res=>{openSheet(`<h3>${title}</h3><p class="muted">${body}</p><div class="btns"><button class="b2" data-x>${cancel}</button><button class="${danger?'b3':'b1'}" data-ok>${ok}</button></div>`,el=>{el.querySelector('[data-x]').onclick=()=>closeSheet();el.querySelector('[data-ok]').onclick=()=>{sheetCancel=null;closeSheet();res(true)}},()=>res(false))})}
-function leaves(n=26,cols=['#8fd07a','#5fae5a','#ffd166','#f3a7bf']){for(let i=0;i<n;i++){const l=document.createElement('div');l.className='leaf';l.style.left=Math.random()*100+'vw';l.style.setProperty('--dx',(Math.random()*120-60)+'px');l.style.setProperty('--r',(Math.random()*720-360)+'deg');l.style.animationDuration=(1.8+Math.random()*1.6)+'s';l.style.animationDelay=Math.random()*.6+'s';l.innerHTML=`<svg viewBox="0 0 20 20"><path d="M10 1C4 6 3 13 10 19C17 13 16 6 10 1Z" fill="${cols[i%cols.length]}"/></svg>`;document.body.appendChild(l);setTimeout(()=>l.remove(),4200)}}
+function leaves(n=26,cols=['#8fd07a','#5fae5a','#ffd166','#f3a7bf']){if(FESTIVE)cols=['#ffffff','#d94152','#f2c94c','#e8f3f8','#8fd07a'];for(let i=0;i<n;i++){const l=document.createElement('div');l.className='leaf';l.style.left=Math.random()*100+'vw';l.style.setProperty('--dx',(Math.random()*120-60)+'px');l.style.setProperty('--r',(Math.random()*720-360)+'deg');l.style.animationDuration=(1.8+Math.random()*1.6)+'s';l.style.animationDelay=Math.random()*.6+'s';l.innerHTML=`<svg viewBox="0 0 20 20"><path d="M10 1C4 6 3 13 10 19C17 13 16 6 10 1Z" fill="${cols[i%cols.length]}"/></svg>`;document.body.appendChild(l);setTimeout(()=>l.remove(),4200)}}
 function sw(on){return `<span class="sw ${on?'on':''}"></span>`}
 const COIN=COIN_SVG;
 function setCoins(animateFrom){const els=[$('#coinVal'),$('#fCoins')];const to=S.coins;const sh=$('#shopCoins');
@@ -76,7 +77,10 @@ function setCoins(animateFrom){const els=[$('#coinVal'),$('#fCoins')];const to=S
   const t0=performance.now(),D=900;const step=now=>{const p=Math.min(1,(now-t0)/D),v=Math.round(animateFrom+(to-animateFrom)*(1-(1-p)**3));els.forEach(e=>e.textContent=v);if(sh)sh.innerHTML=COIN+`<span>${v}</span>`;if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
 function flyCoins(fromEl,toEl,n=8){const a=fromEl.getBoundingClientRect(),b=toEl.getBoundingClientRect();for(let i=0;i<n;i++){const c=document.createElement('div');c.className='flyCoin';c.innerHTML=COIN;c.style.left=(a.left+a.width/2-11+(Math.random()*40-20))+'px';c.style.top=(a.top+a.height/2-11)+'px';document.body.appendChild(c);setTimeout(()=>{c.style.transform=`translate(${b.left+b.width/2-(a.left+a.width/2)}px,${b.top+b.height/2-(a.top+a.height/2)}px) scale(.7)`;c.style.opacity='.2'},30+i*70);setTimeout(()=>c.remove(),1000+i*70)}
   setTimeout(()=>{toEl.classList.remove('bump');void toEl.offsetWidth;toEl.classList.add('bump');Snd.play('coin')},700)}
-function applyTheme(){const t=S.settings.theme;const dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.body.classList.toggle('dark',dark)}
+function festiveNow(){const f=S.settings.festive||'auto';if(f!=='auto')return f==='on';const d=new Date(),m=d.getMonth();return m===11||(m===0&&d.getDate()<=6)}
+function setSnow(on){document.querySelectorAll('.snow').forEach(e=>e.remove());if(!on)return;['#v-home','#focus'].forEach(h=>{const host=$(h),sn=document.createElement('div');sn.className='snow';sn.setAttribute('aria-hidden','true');let s='';for(let i=0;i<34;i++){const z=2+Math.random()*5;s+=`<i style="left:${(Math.random()*100).toFixed(1)}%;width:${z.toFixed(1)}px;height:${z.toFixed(1)}px;opacity:${(.45+Math.random()*.5).toFixed(2)};animation-duration:${(8+Math.random()*9).toFixed(1)}s;animation-delay:-${(Math.random()*16).toFixed(1)}s;--sx:${(Math.random()*50-25).toFixed(0)}px"></i>`}sn.innerHTML=s;host.prepend(sn)})}
+function applyTheme(){const t=S.settings.theme;const dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.body.classList.toggle('dark',dark);
+  const x=festiveNow();if(x!==FESTIVE||!!document.querySelector('.snow')!==x){FESTIVE=x;document.body.classList.toggle('xmas',x);setSnow(x)}}
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme)}catch(e){}
 
 // ================= icons & nav =================
@@ -127,7 +131,7 @@ function customSheet(){openSheet(`<h3>Custom duration</h3><p class="muted">Betwe
 function renderHome(){const sp=SP[S.selected]||SP.oak;$('#homeTree').innerHTML=treeSVG(sp.id,4,false,'sway');
   $('#swapHint').textContent=`${sp.name} · tap to change`;updateHomeTime();renderTagPill();setCoins();
   const r=range('day',0),today=done().filter(s=>inR(s,r));const nm=S.settings.name?esc(S.settings.name)+', ':'';
-  $('#homeHead').innerHTML=today.length?`Today: ${today.length} tree${today.length>1?'s':''} · ${durMs(today.reduce((a,s)=>a+s.focusMs,0))}`:(nm?`${nm}start planting today!`:'Start planting today!');
+  $('#homeHead').innerHTML=today.length?`Today: ${today.length} tree${today.length>1?'s':''} · ${durMs(today.reduce((a,s)=>a+s.focusMs,0))}`:(FESTIVE?`${nm?nm+', h':'H'}appy holidays. Start planting!`:nm?`${nm}start planting today!`:'Start planting today!');
   renderMiniGrove()}
 function renderMiniGrove(){const list=done().slice(-14);const W=400,H=70;let s=`<path d="M0 ${H} L0 46 Q100 26 200 40 T400 34 L400 ${H}Z" fill="rgba(255,255,255,.12)"/><path d="M0 ${H} L0 56 Q120 44 240 54 T400 50 L400 ${H}Z" fill="rgba(0,0,0,.08)"/>`;
   list.forEach((t,i)=>{const n=list.length,x=W/2+(i-(n-1)/2)*26+(i%2?6:-6),y=(i%2?38:44),h=i%2?30:36;s+=`<svg x="${x-h*.42}" y="${y-h*.9}" width="${h*.83}" height="${h}" viewBox="0 0 100 120">${treeG(t.sp,4,false)}</svg>`});
@@ -171,7 +175,7 @@ $('#plantBtn').onclick=async()=>{Snd.ac();if(T())return showFocus();
 function showFocus(){const t=T();if(!t)return;$('#focus').classList.add('on');$('#tabs').classList.add('hide');lastStage=-1;
   $('#fTag').innerHTML=`<span class="dot" style="background:${tagColor(t.tag)};width:10px;height:10px;border-radius:50%"></span>${esc(t.tag)}`;
   $('#pauseBtn').style.display=S.settings.allowPause?'':'none';$('#ambBtn').innerHTML=S.settings.ambient==='off'?I.mute:I.sound;
-  let qi=Math.floor(Math.random()*QUOTES.length);const q=$('#quote');q.textContent=QUOTES[qi];clearInterval(quoteI);quoteI=setInterval(()=>{q.style.opacity=0;setTimeout(()=>{qi=(qi+1)%QUOTES.length;q.textContent=QUOTES[qi];q.style.opacity=1},500)},20000);
+  const QL=FESTIVE?[...XQUOTES,...QUOTES]:QUOTES;let qi=Math.floor(Math.random()*QL.length);const q=$('#quote');q.textContent=QL[qi];clearInterval(quoteI);quoteI=setInterval(()=>{q.style.opacity=0;setTimeout(()=>{qi=(qi+1)%QL.length;q.textContent=QL[qi];q.style.opacity=1},500)},20000);
   setCoins();tick();clearInterval(tickI);tickI=setInterval(tick,250);schedule()}
 function schedule(){clearTimeout(doneT);const t=T();if(!t||t.pausedAt)return;doneT=setTimeout(tick,Math.max(0,endAt(t)-Date.now())+30)}
 function tick(){const t=T();if(!t)return;const sw=isSW(t),e=elapsed(t),p=Math.min(1,e/(sw?SWFULL:t.planned));
@@ -211,6 +215,7 @@ document.addEventListener('visibilitychange',()=>{const t=T();if(!t)return;
   if(document.hidden){t.hiddenAt=Date.now();t.lastSeen=t.hiddenAt;save();return}
   // Leaving the app or locking the screen never harms the tree: the timer keeps running on real time.
   t.hiddenAt=null;save();tick();schedule()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){const was=FESTIVE;applyTheme();if(was!==FESTIVE)RENDER[cur]()}});
 window.addEventListener('pagehide',()=>{const t=T();if(t){t.lastSeen=Date.now();save()}});
 function restore(){const t=T();if(!t)return;if(t.pausedAt)return showFocus();
   t.hiddenAt=null;showFocus()}
@@ -391,6 +396,7 @@ function renderSettings(){const st=S.settings;const sel=(k,opts)=>`<select class
   <div class="rowi"><span><span class="lbl">Ambient sound</span><span class="sub">Plays while you focus</span></span>${sel('ambient',[['off','Off'],['rain','Rain'],['stream','Stream'],['wind','Wind']])}</div>
   ${tog('notify','Completion alert','Banner, plus a system notification if allowed')}${tog('haptics','Haptic feedback','Vibration on supported phones')}</div>
   <div class="gtitle">Appearance</div><div class="seg" id="themeSeg">${[['system','System'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button data-th="${v}" class="${st.theme===v?'on':''}">${l}</button>`).join('')}</div>
+  <div class="group" style="margin-top:10px"><div class="rowi"><span><span class="lbl">Christmas theme</span><span class="sub">Snow, decorated trees and festive colours</span></span>${sel('festive',[['auto','Auto (Dec – 6 Jan)'],['on','On'],['off','Off']])}</div></div>
   <div class="gtitle">Backup and sync</div><div class="group">${syncRows()}</div>
   <div class="gtitle">Data</div><div class="group"><button class="rowi" id="bk"><span><span class="lbl">Copy backup as text</span><span class="sub">A manual copy you can keep anywhere</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi" id="rs"><span><span class="lbl">Restore from backup</span><span class="sub">Paste text or choose a file</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi danger" id="rst"><span class="lbl">Reset all data</span></button></div>
   <p class="muted small" style="text-align:center;margin:18px 10px">${memOnly?'Storage is unavailable in this browser, so data lasts only until you close the page.':'Everything is saved in this browser on this device. No account required.'}<br>${S.sessions.length} sessions · ${S.owned.length} trees owned</p>`}
@@ -407,7 +413,7 @@ $('#setList').addEventListener('click',async e=>{const st=S.settings;const t=e.t
     el.querySelector('#rf').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{el.querySelector('#rT').value=rd.result};rd.readAsText(f)};
     el.querySelector('#rOk').onclick=()=>{try{const o=JSON.parse(el.querySelector('#rT').value);const d=o&&o.data;if(!d||!Array.isArray(d.sessions)||typeof d.coins!=='number')throw 0;d.sessions=d.sessions.filter(s=>s&&SP[s.sp]&&typeof s.start==='number');d.owned=(d.owned||[]).filter(x=>SP[x]);if(!d.owned.includes('oak'))d.owned.unshift('oak');if(!SP[d.selected])d.selected='oak';d.decor=(d.decor||[]).filter(x=>DECOR.some(k=>k.id===x));d.decorShown=(d.decorShown||[]).filter(x=>d.decor.includes(x));d.timer=null;d.resetAt=Date.now();S=merge(defaults(),d);save();closeSheet();applyTheme();renderSettings();toast(`Restored ${S.sessions.length} sessions`)}catch(_){toast('That doesn’t look like a Stillwood backup')}}});
   if(e.target.closest('#rst')){const ok=await ask({title:'Reset all data?',body:'This permanently deletes your forest, statistics, coins and purchases. Make a backup first if you might want them back.'+(syncOn()?' Your GitHub backup will be cleared too.':'')+'',ok:'Delete everything',danger:true});if(ok){S=defaults();S.resetAt=Date.now();save();applyTheme();renderSettings();toast('All data reset')}}});
-$('#setList').addEventListener('change',e=>{const s=e.target.closest('[data-sel]');if(!s)return;const k=s.dataset.sel;S.settings[k]=s.value;save();if(k==='ambient'&&!T())Snd.ambient(s.value,3000)});
+$('#setList').addEventListener('change',e=>{const s=e.target.closest('[data-sel]');if(!s)return;const k=s.dataset.sel;S.settings[k]=s.value;save();if(k==='ambient'&&!T())Snd.ambient(s.value,3000);if(k==='festive'){applyTheme();renderHome();toast(FESTIVE?'Christmas theme on':'Christmas theme off')}});
 
 // ================= GitHub backup & sync =================
 // Config (incl. token) lives in its own key on this device only; it is never written into backups.

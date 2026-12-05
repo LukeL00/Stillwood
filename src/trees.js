@@ -11,13 +11,21 @@ const SPECIES = [
   {id:'lavender',name:'Lavender',price:800,kind:'bush',trunk:'#6f8f55',leaf:'#a48ad8',leaf2:'#8a6fc6',hi:'#c9b6f0',desc:'A fragrant little bush that calms the mind.'},
   {id:'palm',name:'Palm',price:900,kind:'palm',trunk:'#b88b5a',leaf:'#4fae6a',leaf2:'#3b9257',hi:'#76cc8a',desc:'A holiday in every session.'},
   {id:'acacia',name:'Acacia',price:1100,kind:'flat',trunk:'#7a5a3c',leaf:'#8fae4a',leaf2:'#76953c',hi:'#b5cd6a',desc:'Wide canopy, golden savannah light.'},
+  {id:'xmasfir',name:'Christmas Fir',price:300,kind:'cone',trunk:'#6b4a33',leaf:'#2f7a4f',leaf2:'#215f3d',hi:'#4f9f6c',festive:true,desc:'Always dressed for the holidays, with baubles and a golden star.'},
   {id:'frost',name:'Frost Pine',price:1400,kind:'snow',trunk:'#6c5440',leaf:'#4f8f8c',leaf2:'#3d7774',hi:'#79b4b0',desc:'Crisp, quiet and snow-dusted.'},
 ];
 const DECOR = [
+  {id:'snowman',name:'Snowman',price:250},{id:'gifts',name:'Gift Pile',price:180},
   {id:'rock',name:'Mossy Rock',price:120},{id:'mush',name:'Mushrooms',price:150},
   {id:'flowers',name:'Flower Bed',price:200},{id:'lantern',name:'Lantern',price:260},
   {id:'bench',name:'Bench',price:320},{id:'pond',name:'Little Pond',price:450},
 ];
+let FESTIVE=false;
+// Baubles + star placed in each canopy's own coordinates (before scaling)
+const DECO={round:{b:[[-14,-14],[10,-30],[16,-12],[-4,-38],[2,-20],[-20,-26],[22,-24]],s:[0,-56]},maple:{b:[[-14,-12],[12,-30],[16,-12],[-6,-38],[0,-22],[-20,-24]],s:[0,-56]},cone:{b:[[-9,-24],[7,-36],[-16,-4],[14,-6],[1,-14],[-3,-46],[19,-2]],s:[0,-65]},snow:{b:[[-9,-24],[7,-36],[-16,-4],[14,-6],[1,-14]],s:[0,-65]},tall:{b:[[-9,-18],[8,-32],[0,-48],[7,-10],[-7,-40]],s:[0,-64]},willow:{b:[[-18,-20],[10,-30],[20,-16],[-4,-36],[-24,-10]],s:[0,-47]},flat:{b:[[-24,-20],[14,-24],[-4,-31],[26,-19],[6,-38]],s:[6,-45]},bush:{b:[[-18,-38],[11,-40],[-4,-36]],s:[0,-54]}};
+const BAUB=['#d94152','#f2c94c','#ffffff','#d94152','#5aa9e6','#f2c94c','#ffffff'];
+function starG(x,y,r=6){let pts='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;pts+=`${(x+rr*Math.cos(a)).toFixed(1)},${(y+rr*Math.sin(a)).toFixed(1)} `}return `<polygon points="${pts}" fill="#f7d154" stroke="#e2a92a" stroke-width="1" stroke-linejoin="round"/>`}
+function decoG(kind){const d=DECO[kind];if(!d)return '';return d.b.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="3.4" fill="${BAUB[i%BAUB.length]}" class="${i%3===0?'twk':''}"/><circle cx="${x-1}" cy="${y-1.2}" r="1" fill="#fff" opacity=".75"/>`).join('')+starG(d.s[0],d.s[1],7)}
 const SP = Object.fromEntries(SPECIES.map(s=>[s.id,s]));
 const DEADC = {trunk:'#6b5a48',leaf:'#b39a74',leaf2:'#9a8160',hi:'#c9b48e',dots:null};
 const STAGE_NAMES = ['Seed','Sprout','Young plant','Growing tree','Mature tree'];
@@ -47,7 +55,7 @@ function trunk(sp,c,h,w){
 }
 // stage 0-4, dead boolean; returns inner <g> anchored at (50,110) in a 100x120 viewBox
 function treeG(id,stage,dead){
-  const sp=SP[id]||SP.oak; const c=dead?DEADC:sp;
+  const sp=SP[id]||SP.oak; const c=dead?DEADC:sp; const deck=!dead&&stage>=3&&(FESTIVE||sp.festive);
   if(stage<=0) return `<ellipse cx="50" cy="108" rx="13" ry="4" fill="#000" opacity=".12"/><ellipse cx="50" cy="104" rx="6" ry="4.5" fill="#9a6b3f"/><path d="M48 101 q2 -2 4 0" stroke="#c99a68" stroke-width="1.4" fill="none"/>`;
   if(stage===1) return `<ellipse cx="50" cy="109" rx="12" ry="3.5" fill="#000" opacity=".12"/><path d="M50 110 V94" stroke="${dead?c.trunk:'#6aa84f'}" stroke-width="2.6" stroke-linecap="round"/><path d="M50 96 q-10 -2 -11 -9 q8 0 11 7z" fill="${c.leaf}"/><path d="M50 94 q9 -4 11 -11 q-9 1 -11 9z" fill="${c.leaf2}"/>`;
   const sc=[0,0,.45,.72,1][stage];
@@ -57,14 +65,14 @@ function treeG(id,stage,dead){
     body=`<path d="M0 0 Q6 ${-h*0.5} 2 ${-h}" stroke="${c.trunk}" stroke-width="${3+sc*3}" fill="none" stroke-linecap="round"/>`;
     for(let y=-6;y>-h+4;y-=6)body+=`<path d="M${-2-sc*2+(-y/h)*4} ${y} h${4+sc*4}" stroke="#000" opacity=".15" stroke-width="1.2"/>`;
     const fr=[[-30,4],[-22,-12],[0,-18],[22,-12],[30,4]];
-    body+=`<g transform="translate(2 ${-h}) scale(${sc+0.15})">`+fr.map(([x,y],i)=>`<path d="M0 0 Q${x*0.5} ${y-10} ${x} ${y}" stroke="${i%2?c.leaf2:c.leaf}" stroke-width="7" fill="none" stroke-linecap="round"/>`).join('')+(dead?'':'<circle cx="-3" cy="3" r="3" fill="#7a5a3c"/><circle cx="3" cy="4" r="3" fill="#6b4e33"/>')+`</g>`;
+    body+=`<g transform="translate(2 ${-h}) scale(${sc+0.15})">`+fr.map(([x,y],i)=>`<path d="M0 0 Q${x*0.5} ${y-10} ${x} ${y}" stroke="${i%2?c.leaf2:c.leaf}" stroke-width="7" fill="none" stroke-linecap="round"/>`).join('')+(dead?'':'<circle cx="-3" cy="3" r="3" fill="#7a5a3c"/><circle cx="3" cy="4" r="3" fill="#6b4e33"/>')+(deck?starG(0,-4,7)+`<circle cx="-20" cy="-6" r="3" fill="#d94152"/><circle cx="20" cy="-4" r="3" fill="#f2c94c"/>`:'')+`</g>`;
   } else if(sp.kind==='cactus'){
     const s=sc+0.1;
-    body=`<g transform="scale(${s})"><rect x="-9" y="-56" width="18" height="56" rx="9" fill="${c.leaf}"/><rect x="0" y="-56" width="9" height="56" rx="4.5" fill="${c.leaf2}"/>`+(stage>=3?`<path d="M-9 -24 h-9 a5 5 0 0 1 -5 -5 v-12 a5 5 0 0 1 10 0 v7 h4" fill="${c.leaf}"/><path d="M9 -32 h8 a5 5 0 0 0 5 -5 v-9 a5 5 0 0 0 -10 0 v4 h-3" fill="${c.leaf2}"/>`:'')+`<path d="M-4 -50 v44 M3 -48 v42" stroke="${c.hi}" stroke-width="1.2" opacity=".7"/>`+(stage===4&&!dead?`<circle cx="0" cy="-58" r="5" fill="${sp.dots}"/><circle cx="0" cy="-58" r="2" fill="#ffe07a"/>`:'')+`</g>`;
+    body=`<g transform="scale(${s})"><rect x="-9" y="-56" width="18" height="56" rx="9" fill="${c.leaf}"/><rect x="0" y="-56" width="9" height="56" rx="4.5" fill="${c.leaf2}"/>`+(stage>=3?`<path d="M-9 -24 h-9 a5 5 0 0 1 -5 -5 v-12 a5 5 0 0 1 10 0 v7 h4" fill="${c.leaf}"/><path d="M9 -32 h8 a5 5 0 0 0 5 -5 v-9 a5 5 0 0 0 -10 0 v4 h-3" fill="${c.leaf2}"/>`:'')+`<path d="M-4 -50 v44 M3 -48 v42" stroke="${c.hi}" stroke-width="1.2" opacity=".7"/>`+(deck?starG(0,-64,7)+`<circle cx="-5" cy="-34" r="3" fill="#d94152"/><circle cx="5" cy="-20" r="3" fill="#f2c94c"/><circle cx="-4" cy="-10" r="3" fill="#fff"/>`:stage===4&&!dead?`<circle cx="0" cy="-58" r="5" fill="${sp.dots}"/><circle cx="0" cy="-58" r="2" fill="#ffe07a"/>`:'')+`</g>`;
   } else {
     const th=[0,0,14,24,30][stage]*(sp.kind==='tall'?1.25:sp.kind==='flat'?1.5:1)*(sp.kind==='bush'?0:1);
     const tw=[0,0,2.2,3.6,5][stage];
-    body=(th?trunk(sp,c,th,tw):'')+`<g transform="translate(0 ${-th+2}) scale(${sc})">${canopy(sp,c)}</g>`;
+    body=(th?trunk(sp,c,th,tw):'')+`<g transform="translate(0 ${-th+2}) scale(${sc})">${canopy(sp,c)}${deck?decoG(sp.kind):''}</g>`;
     if(sp.kind==='flat'&&th)body=`<path d="M0 ${-th*0.6} L${-10*sc} ${-th-2}" stroke="${c.trunk}" stroke-width="${tw*0.8}"/><path d="M0 ${-th*0.5} L${10*sc} ${-th}" stroke="${c.trunk}" stroke-width="${tw*0.7}"/>`+body;
   }
   const tilt=dead?'rotate(-7)':'';
@@ -79,6 +87,8 @@ function decorG(id){
     case 'flowers':return `<ellipse cx="50" cy="110" rx="20" ry="4" fill="#6fae58"/>`+[[38,'#ff8fb1'],[46,'#ffd84a'],[54,'#9ec5ff'],[62,'#ff8fb1']].map(([x,f],i)=>`<path d="M${x} 110 v-${10+i%2*4}" stroke="#4f9a4a" stroke-width="1.6"/><circle cx="${x}" cy="${100-i%2*4}" r="3.6" fill="${f}"/><circle cx="${x}" cy="${100-i%2*4}" r="1.3" fill="#fff6c8"/>`).join('');
     case 'lantern':return `<ellipse cx="50" cy="110" rx="10" ry="3" fill="#000" opacity=".12"/><rect x="48.5" y="80" width="3" height="30" fill="#4a4a48"/><rect x="43" y="68" width="14" height="14" rx="3" fill="#4a4a48"/><rect x="45.5" y="70.5" width="9" height="9" rx="2" fill="#ffd56a"/><circle cx="50" cy="75" r="11" fill="#ffd56a" opacity=".18"/><path d="M42 68 l8-6 8 6z" fill="#3a3a38"/>`;
     case 'bench':return `<ellipse cx="50" cy="110" rx="22" ry="3.5" fill="#000" opacity=".12"/><rect x="30" y="94" width="40" height="5" rx="2" fill="#a8774a"/><rect x="30" y="84" width="40" height="4" rx="2" fill="#a8774a"/><rect x="33" y="88" width="3" height="22" fill="#5a4636"/><rect x="64" y="88" width="3" height="22" fill="#5a4636"/>`;
+    case 'snowman':return `<ellipse cx="50" cy="110" rx="16" ry="3.5" fill="#000" opacity=".12"/><circle cx="50" cy="98" r="12" fill="#f8fbfd"/><circle cx="50" cy="80" r="8.5" fill="#f8fbfd"/><path d="M41 98a12 12 0 0 0 20 8" stroke="#d6e3ea" stroke-width="3" fill="none"/><circle cx="47" cy="78" r="1.2" fill="#2d3a31"/><circle cx="53" cy="78" r="1.2" fill="#2d3a31"/><path d="M50 80.5l6 1.5-6 1z" fill="#f08a3c"/><path d="M42 87q8 4 16 0v3q-8 4-16 0z" fill="#d94152"/><rect x="55" y="88" width="3.4" height="9" rx="1.5" fill="#d94152"/><circle cx="50" cy="94" r="1.3" fill="#2d3a31"/><circle cx="50" cy="100" r="1.3" fill="#2d3a31"/><path d="M38 92l-9-6M62 92l9-6" stroke="#7a5a3c" stroke-width="2" stroke-linecap="round"/>`;
+    case 'gifts':return `<ellipse cx="50" cy="110" rx="22" ry="3.5" fill="#000" opacity=".12"/><rect x="30" y="94" width="20" height="16" rx="2" fill="#d94152"/><rect x="38" y="94" width="4" height="16" fill="#f2c94c"/><rect x="30" y="100" width="20" height="4" fill="#f2c94c"/><rect x="49" y="88" width="20" height="22" rx="2" fill="#2f7a4f"/><rect x="57" y="88" width="4" height="22" fill="#fff"/><path d="M59 88q-8-8-4-10q4 0 4 10q0-10 4-10q4 2-4 10" fill="#fff"/><rect x="40" y="102" width="14" height="8" rx="1.5" fill="#f2c94c"/><rect x="46" y="102" width="3" height="8" fill="#d94152"/>`;
     case 'pond':return `<ellipse cx="50" cy="106" rx="28" ry="9" fill="#7a6a52"/><ellipse cx="50" cy="105" rx="25" ry="7.5" fill="#6cc0d8"/><ellipse cx="42" cy="103" rx="8" ry="2" fill="#bfe8f2" opacity=".8"/><ellipse cx="60" cy="107" rx="5" ry="2" fill="#5fae5a"/><circle cx="60" cy="106" r="1.5" fill="#ff8fb1"/>`;
   }
   return '';

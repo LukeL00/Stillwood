@@ -27,6 +27,8 @@ Once it's installed, Stillwood opens full screen and works offline.
 - Tap any bar (or the running-total chart) to see the exact time for that hour, day, week or month, with a breakdown by tag
 - Statistics: period totals and trends, bar charts, tag and tree breakdowns, calendar history, all-time records
 - Tags with colours you choose (16 swatches or any custom colour); new tags pick an unused colour
+- Christmas theme: falling snow, decorated trees, presents, snowy forest and festive colours. Auto mode turns it on through December and off after 6 January (Settings → Appearance)
+- Seasonal shop items: Christmas Fir tree, Snowman and Gift Pile decorations
 - Ambient sounds (rain, stream, wind), haptics, light/dark theme, backup and restore
 
 ## Your data and GitHub backup
