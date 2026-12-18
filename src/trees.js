@@ -12,6 +12,8 @@ const SPECIES = [
   {id:'palm',name:'Palm',price:900,kind:'palm',trunk:'#b88b5a',leaf:'#4fae6a',leaf2:'#3b9257',hi:'#76cc8a',desc:'A holiday in every session.'},
   {id:'acacia',name:'Acacia',price:1100,kind:'flat',trunk:'#7a5a3c',leaf:'#8fae4a',leaf2:'#76953c',hi:'#b5cd6a',desc:'Wide canopy, golden savannah light.'},
   {id:'xmasfir',name:'Christmas Fir',price:300,kind:'cone',trunk:'#6b4a33',leaf:'#2f7a4f',leaf2:'#215f3d',hi:'#4f9f6c',festive:true,desc:'Always dressed for the holidays, with baubles and a golden star.'},
+  {id:'ancient',name:'Ancient Oak',price:0,earn:'s2h',earnText:'Finish a single 2-hour session',kind:'maple',trunk:'#5e4330',leaf:'#3f7f3a',leaf2:'#2f6a2f',hi:'#7bbf63',desc:'A towering old oak. It can’t be bought, only earned.'},
+  {id:'starpine',name:'Starlight Pine',price:0,earn:'st7',earnText:'Reach a 7-day goal streak',kind:'snow',trunk:'#4b3a52',leaf:'#4d55a8',leaf2:'#383f8a',hi:'#8088d8',desc:'Dusted with starlight. Earned by keeping your streak alive.'},
   {id:'frost',name:'Frost Pine',price:1400,kind:'snow',trunk:'#6c5440',leaf:'#4f8f8c',leaf2:'#3d7774',hi:'#79b4b0',desc:'Crisp, quiet and snow-dusted.'},
 ];
 const DECOR = [
@@ -21,6 +23,8 @@ const DECOR = [
   {id:'bench',name:'Bench',price:320},{id:'pond',name:'Little Pond',price:450},
 ];
 let FESTIVE=false;
+const RARE={golden:{name:'Golden',leaf:'#f2c94c',leaf2:'#d9a72a',hi:'#fff1a6',dots:'#fff8dc',bonus:20},aurora:{name:'Aurora',leaf:'#62e0c9',leaf2:'#3ab3a6',hi:'#d4fff6',dots:'#e3ccff',bonus:40}};
+const spark=(x,y,r,f)=>`<path d="M${x} ${y-r}Q${x} ${y} ${x+r} ${y}Q${x} ${y} ${x} ${y+r}Q${x} ${y} ${x-r} ${y}Q${x} ${y} ${x} ${y-r}Z" fill="${f}"/>`;
 // Baubles + star placed in each canopy's own coordinates (before scaling)
 const DECO={round:{b:[[-14,-14],[10,-30],[16,-12],[-4,-38],[2,-20],[-20,-26],[22,-24]],s:[0,-56]},maple:{b:[[-14,-12],[12,-30],[16,-12],[-6,-38],[0,-22],[-20,-24]],s:[0,-56]},cone:{b:[[-9,-24],[7,-36],[-16,-4],[14,-6],[1,-14],[-3,-46],[19,-2]],s:[0,-65]},snow:{b:[[-9,-24],[7,-36],[-16,-4],[14,-6],[1,-14]],s:[0,-65]},tall:{b:[[-9,-18],[8,-32],[0,-48],[7,-10],[-7,-40]],s:[0,-64]},willow:{b:[[-18,-20],[10,-30],[20,-16],[-4,-36],[-24,-10]],s:[0,-47]},flat:{b:[[-24,-20],[14,-24],[-4,-31],[26,-19],[6,-38]],s:[6,-45]},bush:{b:[[-18,-38],[11,-40],[-4,-36]],s:[0,-54]}};
 const BAUB=['#d94152','#f2c94c','#ffffff','#d94152','#5aa9e6','#f2c94c','#ffffff'];
@@ -54,8 +58,8 @@ function trunk(sp,c,h,w){
   return s;
 }
 // stage 0-4, dead boolean; returns inner <g> anchored at (50,110) in a 100x120 viewBox
-function treeG(id,stage,dead){
-  const sp=SP[id]||SP.oak; const c=dead?DEADC:sp; const deck=!dead&&stage>=3&&(FESTIVE||sp.festive);
+function treeG(id,stage,dead,rare){
+  const sp=SP[id]||SP.oak; const c=dead?DEADC:(rare&&RARE[rare])?{...sp,...RARE[rare]}:sp; const deck=!dead&&stage>=3&&(FESTIVE||sp.festive);
   if(stage<=0) return `<ellipse cx="50" cy="108" rx="13" ry="4" fill="#000" opacity=".12"/><ellipse cx="50" cy="104" rx="6" ry="4.5" fill="#9a6b3f"/><path d="M48 101 q2 -2 4 0" stroke="#c99a68" stroke-width="1.4" fill="none"/>`;
   if(stage===1) return `<ellipse cx="50" cy="109" rx="12" ry="3.5" fill="#000" opacity=".12"/><path d="M50 110 V94" stroke="${dead?c.trunk:'#6aa84f'}" stroke-width="2.6" stroke-linecap="round"/><path d="M50 96 q-10 -2 -11 -9 q8 0 11 7z" fill="${c.leaf}"/><path d="M50 94 q9 -4 11 -11 q-9 1 -11 9z" fill="${c.leaf2}"/>`;
   const sc=[0,0,.45,.72,1][stage];
@@ -77,9 +81,9 @@ function treeG(id,stage,dead){
   }
   const tilt=dead?'rotate(-7)':'';
   const fallen=dead?`<ellipse cx="38" cy="110" rx="3" ry="1.6" fill="${c.leaf}"/><ellipse cx="64" cy="109" rx="3" ry="1.6" fill="${c.leaf2}"/><ellipse cx="58" cy="111" rx="2.5" ry="1.4" fill="${c.leaf}"/>`:'';
-  return `<ellipse cx="50" cy="110" rx="${14+sc*16}" ry="${3.5+sc*2}" fill="#000" opacity=".13"/><g transform="translate(50 110) ${tilt}">${body}</g>${fallen}`;
+  return `<ellipse cx="50" cy="110" rx="${14+sc*16}" ry="${3.5+sc*2}" fill="#000" opacity=".13"/><g transform="translate(50 110) ${tilt}">${body}</g>${fallen}${rare&&RARE[rare]&&!dead&&stage>=3?`<g class="twk">${spark(22,46,7,'#fff')}${spark(80,34,6,rare==='golden'?'#fff3b0':'#e3ccff')}${spark(74,72,4.5,'#fff')}</g>`:''}`;
 }
-function treeSVG(id,stage,dead,cls=''){return `<svg viewBox="0 0 100 120" class="${cls}" aria-hidden="true">${treeG(id,stage,dead)}</svg>`}
+function treeSVG(id,stage,dead,cls='',rare){return `<svg viewBox="0 0 100 120" class="${cls}" aria-hidden="true">${treeG(id,stage,dead,rare)}</svg>`}
 function decorG(id){
   switch(id){
     case 'rock':return `<ellipse cx="50" cy="110" rx="18" ry="4" fill="#000" opacity=".12"/><path d="M34 110 q-2-14 10-18 q10-4 18 4 q6 6 4 14z" fill="#9aa1a0"/><path d="M50 92 q10-2 14 8 q2 6 2 10 h-10 z" fill="#7f8786"/><path d="M38 98 q6-8 16-6" stroke="#7fbf66" stroke-width="4" fill="none" stroke-linecap="round"/>`;

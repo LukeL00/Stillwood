@@ -25,6 +25,11 @@ Once it's installed, Stillwood opens full screen and works offline.
 - 3D-style forest by day, week, month or year; tap a tree to see its session
 - Compare: today vs yesterday, this week vs last week, or this month vs last month, at the same point in time, running-total chart, last 8 weeks or months, filterable by tag such as Study
 - Tap any bar (or the running-total chart) to see the exact time for that hour, day, week or month, with a breakdown by tag
+- Daily goal ring and streaks (pick the goal and which tag counts), streak freezes from the Shop, and a "streak at risk" banner in the evening
+- Rewards: rare Golden and Aurora trees, a daily chest on your first session, and 1.5× coins for starting another session within 10 minutes
+- 19 awards with coin rewards, a tree album with silhouettes for species you haven't grown, and two trees you can only earn (Ancient Oak, Starlight Pine)
+- Forest levels by total hours, unlocking new scenery: Meadow, Lakeside, Rolling Hills, Mountain Valley, Northern Lights
+- Personal-best alerts, a weekly recap (pops up on Sunday evening or next time you open it), and shareable forest and weekly images
 - Statistics: period totals and trends, bar charts, tag and tree breakdowns, calendar history, all-time records
 - Tags with colours you choose (16 swatches or any custom colour); new tags pick an unused colour
 - Christmas theme: falling snow, decorated trees, presents, snowy forest and festive colours. Auto mode turns it on through December and off after 6 January (Settings → Appearance)

@@ -28,7 +28,8 @@
       <button class="pill" id="tagPill" aria-label="Choose tag"><span class="dot"></span><span id="tagName">Focus</span></button>
       <button class="pill" id="coinPill" aria-label="Coin balance and history"><span id="coinIcon"></span><span id="coinVal">0</span></button>
     </div>
-    <div class="homeHead" id="homeHead">Start planting today!</div>
+    <div class="homeHead" id="homeHead"></div>
+    <div id="homeBanner" class="hbanner"></div>
     <div class="stage" id="homeStage">
       <svg class="ringsvg" id="ring" viewBox="0 0 300 300"></svg>
       <div class="disc"><div class="mound"></div><svg class="gifts" viewBox="0 0 100 26" aria-hidden="true"><rect x="6" y="11" width="15" height="13" rx="2" fill="#d94152"/><rect x="12" y="11" width="3" height="13" fill="#f2c94c"/><rect x="6" y="16" width="15" height="3" fill="#f2c94c"/><path d="M13.5 11q-6-6-2.5-7q2.5 0 2.5 7q0-7 2.5-7q3.5 1-2.5 7" fill="#f2c94c"/><rect x="80" y="14" width="13" height="10" rx="2" fill="#2f7a4f"/><rect x="85" y="14" width="3" height="10" fill="#fff"/><rect x="80" y="17.5" width="13" height="3" fill="#fff"/></svg></div>
@@ -46,6 +47,8 @@
 
   <section class="view" id="v-forest" aria-label="Forest"><div class="pad">
     <h1>My forest</h1>
+    <div class="fBtns"><button class="pillBtn" id="albumBtn">Album</button><button class="pillBtn" id="awardsBtn">Awards</button><button class="pillBtn" id="shareBtn">Share</button></div>
+    <button class="levelCard" id="levelCard" aria-label="Forest level and scenery"></button>
     <div class="seg" id="fSeg"></div>
     <div class="nav"><button id="fPrev" aria-label="Previous"></button><b id="fLabel"></b><button id="fNext" aria-label="Next"></button></div>
     <div class="forestSum" id="fSum"></div>
@@ -60,7 +63,7 @@
     <div class="grid2" id="sKpi"></div>
     <h2>Focus time</h2>
     <div class="card"><div class="fig" id="sChart"></div><p class="hint">Tap a bar to see the exact time</p></div>
-    <h2>Compare</h2>
+    <div class="h2row"><h2>Compare</h2><button class="pillBtn" id="recapBtn">Weekly recap</button></div>
     <div class="card" id="cmp"></div>
     <h2>By tag</h2>
     <div class="card" id="sTags"></div>
