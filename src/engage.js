@@ -28,7 +28,7 @@ function renderBanner(si){const el=$('#homeBanner');if(!el)return;si=si||streakI
   if(cl)h=`<div class="hb combo"><span><b>Combo ready</b> · ${clock(cl)} left · start now for 1.5× coins</span></div>`;
   else if(si.cur>0&&!si.metToday&&now.getHours()>=17)h=`<div class="hb risk">${FLAME}<span>Your ${si.cur}-day streak is at risk · <b>${dur(S.goal.min-si.todayMin)}</b> to go${S.freezes?` (${S.freezes} freeze${S.freezes>1?'s':''} saved)`:''}</span></div>`;
   else if(S.chestDay!==sod(Date.now()))h=`<div class="hb chest">${CHEST_SVG}<span>Daily chest waiting · finish a 10-minute session to open it</span></div>`;
-  if(el.innerHTML!==h)el.innerHTML=h}
+  if(el._last!==h){el._last=h;el.innerHTML=h}}
 const CHEST_SVG='<svg viewBox="0 0 24 24" class="chestI" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2" fill="#b7793e"/><path d="M3 11a9 5 0 0 1 18 0v1H3z" fill="#d08c4a"/><rect x="3" y="12" width="18" height="2" fill="#f2c94c"/><rect x="10.5" y="11" width="3" height="5" rx="1" fill="#f2c94c"/></svg>';
 setInterval(()=>{if(cur==='home'&&!T()&&!document.hidden)renderBanner()},1000);
 function goalSheet(){const tags=[...new Set([...S.tags.map(t=>t.n),...done().map(s=>s.tag)])];const draw=el=>{const si=streakInfo();
