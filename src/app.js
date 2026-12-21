@@ -11,7 +11,7 @@ const freeColour=()=>PALETTE.find(c=>!S.tags.some(t=>tcol(t).toLowerCase()===c))
 const XQUOTES=['Cosy focus, warm results.','Quiet as fresh snow.','One more session, then cocoa.','Small lights make a bright tree.','Wrap up this task like a gift.'];
 const QUOTES=['Stay with it. Your tree is listening.','Small roots, steady growth.','Phone down, mind up.','One task. One tree.','The quiet work is the real work.','Breathe, then keep going.','Every minute is a new ring in the trunk.','Let the noise settle like leaves.'];
 const defaults=()=>({v:1,coins:0,owned:['oak'],decor:[],decorShown:[],selected:'oak',sessions:[],tx:[],timer:null,
-  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4}],tag:'Focus',lastMin:25,mode:'timer',resetAt:0,goal:{min:120,tag:null},freezes:0,frozen:[],settled:0,chestDay:0,ach:{},biome:'auto',recapSeen:0,cmp:{unit:'week',tag:null},showDead:false,
+  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4}],tag:'Focus',lastMin:25,mode:'timer',resetAt:0,gone:{},tagsGone:{},goal:{min:120,tag:null},freezes:0,frozen:[],settled:0,chestDay:0,ach:{},biome:'auto',recapSeen:0,cmp:{unit:'week',tag:null},showDead:false,
   settings:{festive:'auto',defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,name:''}});
 let S, memOnly=false;
 function merge(d,o){if(!o||typeof o!=='object')return d;for(const k in d){if(o[k]===undefined)o[k]=d[k];else if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))o[k]=merge(d[k],o[k])}return o}
@@ -32,6 +32,7 @@ const soy=(t,n=0)=>new Date(new Date(t).getFullYear()+n,0,1).getTime();
 const fmtD=(t,o)=>new Date(t).toLocaleDateString('en-GB',o);
 const fmtT=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const done=()=>S.sessions.filter(s=>s.status==='done');
+const ovl=(s,a,b)=>{const o=Math.min(s.end,b)-Math.max(s.start,a),span=s.end-s.start;return o>0&&span>0?o*Math.min(1,s.focusMs/span):0};
 const tagColor=n=>tcol(S.tags.find(x=>x.n===n));
 const coinsFor=min=>Math.max(1,Math.floor(min+(min>=60?min*0.2:0)+1e-6));
 const SWMAX=180*MIN, SWFULL=25*MIN, isSW=t=>t&&t.mode==='sw';
@@ -65,7 +66,11 @@ const Snd={ctx:null,amb:null,
 function buzz(p=12){if(S.settings.haptics&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
 let sheetCancel=null;
-function openSheet(html,mount,onCancel){const sh=$('#sheet');sh.innerHTML='<div class="grab"></div>'+html;sheetCancel=onCancel||null;$('#scrim').classList.add('on');sh.classList.add('on');sh.scrollTop=0;mount&&mount(sh)}
+function openSheet(html,mount,onCancel){const old=$('#sheet'),sh=old.cloneNode(false);sh.style.transform='';old.replaceWith(sh);void sh.offsetWidth;sh.innerHTML='<div class="grabZone"><div class="grab"></div></div>'+html;dragSheet(sh);sheetCancel=onCancel||null;$('#scrim').classList.add('on');sh.classList.add('on');sh.scrollTop=0;mount&&mount(sh)}
+function dragSheet(sh){const z=sh.querySelector('.grabZone');let y0=null,dy=0;z.addEventListener('pointerdown',e=>{y0=e.clientY;dy=0;try{z.setPointerCapture(e.pointerId)}catch(_){}sh.style.transition='none'});
+  z.addEventListener('pointermove',e=>{if(y0==null)return;dy=Math.max(0,e.clientY-y0);sh.style.transform=`translateY(${dy}px)`});
+  const end=()=>{if(y0==null)return;y0=null;sh.style.transition='';sh.style.transform='';if(dy>70)closeSheet()};z.addEventListener('pointerup',end);z.addEventListener('pointercancel',end)}
+const sheetOpen=()=>$('#sheet').classList.contains('on');
 function closeSheet(){$('#scrim').classList.remove('on');$('#sheet').classList.remove('on');const c=sheetCancel;sheetCancel=null;c&&c()}
 $('#scrim').onclick=closeSheet;
 function ask({title,body,ok='OK',danger=false,cancel='Cancel'}){return new Promise(res=>{openSheet(`<h3>${title}</h3><p class="muted">${body}</p><div class="btns"><button class="b2" data-x>${cancel}</button><button class="${danger?'b3':'b1'}" data-ok>${ok}</button></div>`,el=>{el.querySelector('[data-x]').onclick=()=>closeSheet();el.querySelector('[data-ok]').onclick=()=>{sheetCancel=null;closeSheet();res(true)}},()=>res(false))})}
@@ -79,8 +84,9 @@ function flyCoins(fromEl,toEl,n=8){const a=fromEl.getBoundingClientRect(),b=toEl
   setTimeout(()=>{toEl.classList.remove('bump');void toEl.offsetWidth;toEl.classList.add('bump');Snd.play('coin')},700)}
 function festiveNow(){const f=S.settings.festive||'auto';if(f!=='auto')return f==='on';const d=new Date(),m=d.getMonth();return m===11||(m===0&&d.getDate()<=6)}
 function setSnow(on){document.querySelectorAll('.snow').forEach(e=>e.remove());if(!on)return;['#v-home','#focus'].forEach(h=>{const host=$(h),sn=document.createElement('div');sn.className='snow';sn.setAttribute('aria-hidden','true');let s='';for(let i=0;i<34;i++){const z=2+Math.random()*5;s+=`<i style="left:${(Math.random()*100).toFixed(1)}%;width:${z.toFixed(1)}px;height:${z.toFixed(1)}px;opacity:${(.45+Math.random()*.5).toFixed(2)};animation-duration:${(8+Math.random()*9).toFixed(1)}s;animation-delay:-${(Math.random()*16).toFixed(1)}s;--sx:${(Math.random()*50-25).toFixed(0)}px"></i>`}sn.innerHTML=s;host.prepend(sn)})}
+function setBar(){const cs=getComputedStyle(document.body),v=n=>cs.getPropertyValue(n).trim();let c;if($('#result').classList.contains('fail')&&$('#result').classList.contains('on'))c='#8f8a78';else if(T()||cur==='home'||$('#result').classList.contains('on'))c=v('--field1');else if(cur==='forest'){const m=getComputedStyle($('#v-forest')).backgroundImage.match(/rgba?\([^)]+\)/);c=m?m[0]:v('--card')}else c=v('--card');const el=document.querySelector('meta[name=theme-color]');if(c&&el.content!==c)el.content=c}
 function applyTheme(){const t=S.settings.theme;const dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.body.classList.toggle('dark',dark);
-  const x=festiveNow();if(x!==FESTIVE||!!document.querySelector('.snow')!==x){FESTIVE=x;document.body.classList.toggle('xmas',x);setSnow(x)}}
+  const x=festiveNow();if(x!==FESTIVE||!!document.querySelector('.snow')!==x){FESTIVE=x;document.body.classList.toggle('xmas',x);setSnow(x)}setBar()}
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme)}catch(e){}
 
 // ================= icons & nav =================
@@ -101,7 +107,7 @@ $('#tabs').innerHTML=TABS.map(([id,l,ic])=>`<button class="tab" data-go="${id}" 
 $('#coinIcon').innerHTML=COIN;$('#fCoinIcon').innerHTML=COIN;
 let cur='home';
 const RENDER={home:()=>renderHome(),forest:()=>renderForest(),stats:()=>renderStats(),shop:()=>renderShop(),prefs:()=>renderSettings()};
-function go(v,push=true){if(!RENDER[v])v='home';cur=v;document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.dataset.go===v));RENDER[v]();if(push&&location.hash!=='#'+v){try{history.replaceState(null,'','#'+v)}catch(e){location.hash=v}}}
+function go(v,push=true){if(!RENDER[v])v='home';cur=v;document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.dataset.go===v));RENDER[v]();setBar();if(push&&location.hash!=='#'+v){try{history.replaceState(history.state,'','#'+v)}catch(e){location.hash=v}}}
 $('#tabs').onclick=e=>{const b=e.target.closest('[data-go]');if(b){buzz(6);go(b.dataset.go)}};
 window.addEventListener('hashchange',()=>go(location.hash.slice(1)||'home',false));
 
@@ -123,14 +129,13 @@ function drawHomeRing(){$('#ring').innerHTML=S.mode==='sw'?ringSVG(0,false):ring
 const PRESETS=[10,15,25,30,45,60];
 function updateHomeTime(){const sw=S.mode==='sw';$('#modeSeg').innerHTML=[['timer','Timer'],['sw','Stopwatch']].map(([k,l])=>`<button data-mode="${k}" class="${S.mode===k?'on':''}">${l}</button>`).join('');
   $('#homeTimer').textContent=sw?'00:00':clock(S.lastMin*MIN);drawHomeRing();$('#presets').style.display=sw?'none':'';$('#swNote').style.display=sw?'':'none';$('#plantBtn').textContent=sw?'Start':'Plant';if(sw)return;
-  const isP=PRESETS.includes(S.lastMin);$('#presets').innerHTML=PRESETS.map(m=>`<button class="chip ${m===S.lastMin?'on':''}" data-m="${m}">${m}</button>`).join('')+`<button class="chip ${isP?'':'on'}" data-m="c">${isP?'Custom':dur(S.lastMin)+' ✎'}</button>`}
+  const isP=PRESETS.includes(S.lastMin);$('#presets').innerHTML=PRESETS.map(m=>`<button class="chip ${m===S.lastMin?'on':''}" data-m="${m}">${m}</button>`).join('')+`<button class="chip ${isP?'':'on'}" data-m="c">${isP?'Custom':dur(S.lastMin)}</button>`}
 $('#modeSeg').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b||b.dataset.mode===S.mode)return;S.mode=b.dataset.mode;save();buzz(6);updateHomeTime()};
 $('#presets').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;buzz(6);if(b.dataset.m==='c')return customSheet();S.lastMin=+b.dataset.m;save();updateHomeTime()};
 function customSheet(){openSheet(`<h3>Custom duration</h3><p class="muted">Between 1 and 180 minutes.</p><input class="field" id="cMin" type="number" inputmode="numeric" min="1" max="180" value="${S.lastMin}"><div class="btns"><button class="b2" data-x>Cancel</button><button class="b1" id="cOk">Set</button></div>`,el=>{const i=el.querySelector('#cMin');setTimeout(()=>i.focus(),300);el.querySelector('[data-x]').onclick=closeSheet;
   el.querySelector('#cOk').onclick=()=>{const v=Math.round(+i.value);if(!(v>=1&&v<=180)){toast('Choose 1 to 180 minutes');return}S.lastMin=v;save();closeSheet();updateHomeTime()}})}
 function renderHome(){const sp=SP[S.selected]||SP.oak;$('#homeTree').innerHTML=treeSVG(sp.id,4,false,'sway');
   $('#swapHint').textContent=`${sp.name} · tap to change`;updateHomeTime();renderTagPill();setCoins();
-  const r=range('day',0),today=done().filter(s=>inR(s,r));const nm=S.settings.name?esc(S.settings.name)+', ':'';
   renderGoalStrip();
   renderMiniGrove()}
 function renderMiniGrove(){const list=done().slice(-14);const W=400,H=70;let s=`<path d="M0 ${H} L0 46 Q100 26 200 40 T400 34 L400 ${H}Z" fill="rgba(255,255,255,.12)"/><path d="M0 ${H} L0 56 Q120 44 240 54 T400 50 L400 ${H}Z" fill="rgba(0,0,0,.08)"/>`;
@@ -151,7 +156,7 @@ function manageTags(){let open=null,newCol=freeColour();
   <div class="btns"><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
   el.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){const k=o.dataset.open==='new'?'new':+o.dataset.open;open=open===k?null:k;draw(el);return}
     const pk=e.target.closest('button[data-pick]');if(pk){setCol(pk.dataset.pick,pk.dataset.c,el);return}
-    const d=e.target.closest('[data-del]');if(d){const [r]=S.tags.splice(+d.dataset.del,1);if(S.tag===r.n)S.tag=S.tags[0].n;open=null;save();draw(el);renderTagPill();return}});
+    const d=e.target.closest('[data-del]');if(d){const [r]=S.tags.splice(+d.dataset.del,1);S.tagsGone[r.n]=Date.now();if(S.tag===r.n)S.tag=S.tags[0].n;open=null;save();draw(el);renderTagPill();return}});
   el.addEventListener('change',e=>{const inp=e.target.closest('input[type=color][data-pick]');if(inp)setCol(inp.dataset.pick,inp.value,el)});
   el.querySelector('#addTag').onclick=()=>{const v=el.querySelector('#newTag').value.trim();if(!v)return toast('Type a tag name');if(S.tags.some(t=>t.n.toLowerCase()===v.toLowerCase()))return toast('That tag already exists');S.tags.push({n:v,col:newCol,at:Date.now()});save();el.querySelector('#newTag').value='';open=null;newCol=freeColour();draw(el);toast(`Added “${v}”`)};
   el.querySelector('[data-x]').onclick=()=>{closeSheet();if(cur==='prefs')renderSettings()}})}
@@ -163,7 +168,7 @@ function txSheet(){const earned=S.tx.filter(t=>t.a>0).reduce((a,t)=>a+t.a,0),spe
   openSheet(`<h3>Coins</h3><div class="grid2"><div class="kpi"><b>${S.coins}</b><span>Balance</span></div><div class="kpi"><b>${earned}</b><span>Earned · ${spent} spent</span></div></div><p class="muted small">You earn 1 coin per minute of completed focus, plus a 20% bonus for sessions of 60 minutes or more.</p><h2 style="margin-top:14px">History</h2>${S.tx.length?`<ul class="txl">${S.tx.slice(0,100).map(t=>`<li><span>${esc(t.l)}<br><span class="muted small">${fmtD(t.t,{day:'numeric',month:'short'})} · ${fmtT(t.t)}</span></span><b class="${t.a>0?'pos':'neg'}">${t.a>0?'+':''}${t.a}</b></li>`).join('')}</ul>`:'<div class="empty">No transactions yet. Finish a session to earn your first coins.</div>'}<div class="btns"><button class="b1" data-x>Close</button></div>`,el=>el.querySelector('[data-x]').onclick=closeSheet)}
 
 // ================= focus session engine (real elapsed time) =================
-let tickI=null,doneT=null,lastStage=-1,quoteI=null,hb=0;
+let tickI=null,doneT=null,lastStage=-1,quoteI=null,lastTick='';
 const T=()=>S.timer;
 const elapsed=t=>Math.max(0,(t.pausedAt??Date.now())-t.start-t.pausedTotal);
 const endAt=t=>t.start+t.pausedTotal+t.planned;
@@ -172,7 +177,7 @@ $('#plantBtn').onclick=async()=>{Snd.ac();if(T())return showFocus();
   S.timer={combo:comboLeft()>0,sp:S.selected,tag:S.tag,mode:S.mode==='sw'?'sw':'timer',planned:S.mode==='sw'?SWMAX:S.lastMin*MIN,start:Date.now(),pausedAt:null,pausedTotal:0,lastSeen:Date.now(),hiddenAt:null};save();
   Snd.play('plant');buzz(20);showFocus();Snd.ambient(S.settings.ambient);
   if(S.settings.notify&&'Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch(e){}}};
-function showFocus(){const t=T();if(!t)return;$('#focus').classList.add('on');$('#tabs').classList.add('hide');lastStage=-1;
+function showFocus(){const t=T();if(!t)return;$('#focus').classList.add('on');$('#tabs').classList.add('hide');lastStage=-1;lastTick='';$('#fRing').innerHTML=ringSVG(0,false,true);setBar();
   $('#fTag').innerHTML=`<span class="dot" style="background:${tagColor(t.tag)};width:10px;height:10px;border-radius:50%"></span>${esc(t.tag)}`;
   $('#pauseBtn').style.display=S.settings.allowPause?'':'none';$('#ambBtn').innerHTML=S.settings.ambient==='off'?I.mute:I.sound;
   const QL=FESTIVE?[...XQUOTES,...QUOTES]:QUOTES;let qi=Math.floor(Math.random()*QL.length);const q=$('#quote');q.textContent=QL[qi];clearInterval(quoteI);quoteI=setInterval(()=>{q.style.opacity=0;setTimeout(()=>{qi=(qi+1)%QL.length;q.textContent=QL[qi];q.style.opacity=1},500)},20000);
@@ -180,12 +185,12 @@ function showFocus(){const t=T();if(!t)return;$('#focus').classList.add('on');$(
 function schedule(){clearTimeout(doneT);const t=T();if(!t||t.pausedAt)return;doneT=setTimeout(tick,Math.max(0,endAt(t)-Date.now())+30)}
 function tick(){const t=T();if(!t)return;const sw=isSW(t),e=elapsed(t),p=Math.min(1,e/(sw?SWFULL:t.planned));
   if(!t.pausedAt&&Date.now()>=endAt(t))return complete();
-  $('#focusTimer').textContent=sw?clock(Math.floor(e/1000)*1000):clock(t.planned-e);$('#fRing').innerHTML=ringSVG(sw?(e%(60*MIN))/(60*MIN):p,false,true);$('#focus').classList.toggle('paused',!!t.pausedAt);
+  const key=(sw?Math.floor(e/1000):Math.ceil((t.planned-e)/1000))+(t.pausedAt?'p':'');if(key===lastTick)return;lastTick=key;
+  $('#focusTimer').textContent=sw?clock(Math.floor(e/1000)*1000):clock(t.planned-e);$('#fRing').lastElementChild.style.strokeDashoffset=2*Math.PI*135*(1-(sw?(e%(60*MIN))/(60*MIN):p));$('#focus').classList.toggle('paused',!!t.pausedAt);
   const st=stageFor(p);if(st!==lastStage){const tb=$('#focusTree');tb.innerHTML=treeSVG(t.sp,st,false);if(lastStage>=0){tb.classList.remove('pop');void tb.offsetWidth;tb.classList.add('pop');buzz(10)}lastStage=st}
-  $('#focusMeta').textContent=sw?`${STAGE_NAMES[st]} · ${SP[t.sp].name} · Stopwatch, tap Stop when you're done`:`${STAGE_NAMES[st]} · ${SP[t.sp].name} · ${dur(t.planned/MIN)} session`;
+  $('#focusMeta').textContent=sw?`${STAGE_NAMES[st]} · ${SP[t.sp].name} · Stopwatch`:`${STAGE_NAMES[st]} · ${SP[t.sp].name} · ${dur(t.planned/MIN)} session`;
   if(t.combo)$('#focusMeta').textContent+=' · 1.5× combo';const inCancel=e<10000&&!t.pausedAt;$('#giveBtn').textContent=inCancel?`Cancel (${Math.ceil((10000-e)/1000)})`:sw?'Stop':'Give up';
-  $('#pauseBtn').textContent=t.pausedAt?'Resume':'Pause';
-  if(Date.now()-hb>1000&&!document.hidden){hb=Date.now();t.lastSeen=hb;save()}}
+  $('#pauseBtn').textContent=t.pausedAt?'Resume':'Pause';}
 function stopLoops(){clearInterval(tickI);clearTimeout(doneT);clearInterval(quoteI);tickI=null;Snd.stopAmb()}
 function hideFocus(){stopLoops();$('#focus').classList.remove('on');$('#tabs').classList.remove('hide')}
 $('#pauseBtn').onclick=()=>{const t=T();if(!t)return;buzz(10);if(t.pausedAt){t.pausedTotal+=Date.now()-t.pausedAt;t.pausedAt=null;Snd.ambient(S.settings.ambient);toast('Resumed')}else{t.pausedAt=Date.now();Snd.stopAmb();toast('Paused. Your tree is waiting.')}save();schedule();tick()};
@@ -201,14 +206,15 @@ let newTreeId=null;
 function record(t,status,endT,focusMs,reason){const min=isSW(t)?focusMs/MIN:t.planned/MIN;const combo=status==='done'&&t.combo&&min>=10;const coins=status==='done'?Math.floor(coinsFor(min)*(combo?1.5:1)):0;const rare=status==='done'?rollRare(min):null;
   const s={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),sp:t.sp,tag:t.tag,mode:isSW(t)?'sw':'timer',start:t.start,end:endT,planned:min,focusMs,status,coins,reason:reason||'',...(combo?{combo:true}:{}),...(rare?{rare}:{})};
   S.sessions.push(s);if(coins){S.coins+=coins;S.tx.unshift({t:Date.now(),a:coins,l:`${SP[t.sp].name} grown · ${dur(min)}${combo?' · combo ×1.5':''}`})}S.timer=null;save();return s}
-function complete(at){const t=T();if(!t)return;const sw=isSW(t),fm=sw?Math.min(t.planned,elapsed(t)):t.planned,end=sw&&at?at:endAt(t);const ctx=preCtx();const s=record(t,'done',end,fm);const rw=sessionRewards(s,ctx);newTreeId=s.id;hideFocus();Snd.play('done');buzz([30,60,30]);notify(s);showResult(s,rw)}
+function complete(at){const t=T();if(!t)return;if(sheetOpen())closeSheet();const sw=isSW(t),fm=sw?Math.min(t.planned,elapsed(t)):t.planned,end=sw&&at?at:endAt(t);const ctx=preCtx();const s=record(t,'done',end,fm);const rw=sessionRewards(s,ctx);newTreeId=s.id;hideFocus();Snd.play('done');buzz([30,60,30]);notify(s);showResult(s,rw)}
 function fail(reason,at){const t=T();if(!t)return;const fm=Math.min(t.planned,Math.max(0,(at??Date.now())-t.start-t.pausedTotal));const s=record(t,'dead',at??Date.now(),fm,reason);hideFocus();Snd.play('fail');buzz(60);showResult(s)}
 function notify(s){if(!S.settings.notify)return;
-  if(document.hidden&&'Notification' in window&&Notification.permission==='granted'){try{new Notification('Your tree has grown',{body:`${dur(s.planned)} of focus. +${s.coins} coins.`})}catch(e){}}}
+  if(document.hidden&&'Notification' in window&&Notification.permission==='granted'){const o={body:`${dur(s.planned)} of ${s.tag} done. +${s.coins} coins.`,icon:'icons/icon-192.png',tag:'stillwood-done'};
+    (navigator.serviceWorker?navigator.serviceWorker.getRegistration():Promise.resolve(null)).then(r=>r?r.showNotification('Your tree has grown',o):new Notification('Your tree has grown',o)).catch(()=>{})}}
 function showResult(s,rw){rw=rw||{ex:[],bonus:0};const total=s.coins+rw.bonus;const r=$('#result'),ok=s.status==='done',sp=SP[s.sp];r.classList.toggle('fail',!ok);
   r.innerHTML=ok?`<div class="bigTree pop-in">${treeSVG(s.sp,4,false,'',s.rare)}</div><h1>${s.rare?`A rare ${RARE[s.rare].name} ${esc(sp.name)}!`:`Your ${esc(sp.name)} has grown!`}</h1><div>${dur(s.planned)} of focus added to your forest</div><div class="reward" id="rw">+${total} ${COIN}</div>${rw.ex.length?`<div class="extras">${rw.ex.map(x=>`<span class="ex ${x.c}">${esc(x.t)}</span>`).join('')}</div>`:''}<div class="row"><button class="solid" id="rAgain">Plant again</button><button class="ghost" id="rForest">See forest</button></div>`
   :`<div class="bigTree">${treeSVG(s.sp,3,true)}</div><h1>Your tree withered</h1><div>${s.reason==='left'?'You left Stillwood for too long':'You gave up'} after ${clock(s.focusMs)} of focus.</div><div class="row"><button class="solid" id="rAgain">Try again</button><button class="ghost" id="rForest">Close</button></div>`;
-  r.classList.add('on');if(ok){leaves(s.rare?40:26);if(s.rare||rw.ex.length)setTimeout(()=>Snd.play('coin'),700)}
+  r.classList.add('on');setBar();if(ok){leaves(s.rare?40:26);if(s.rare||rw.ex.length)setTimeout(()=>Snd.play('coin'),700)}
   const close=(to)=>{r.classList.remove('on');go(to);if(ok){const from=S.coins-total;setCoins(from);const target=to==='home'?$('#coinPill'):null;if(target)flyCoins($('#homeTimer'),target);else Snd.play('coin')}};
   r.querySelector('#rAgain').onclick=()=>close('home');r.querySelector('#rForest').onclick=()=>close(ok?'forest':'home')}
 document.addEventListener('visibilitychange',()=>{const t=T();if(!t)return;
@@ -250,7 +256,22 @@ $('#land').onclick=e=>{const g=e.target.closest('[data-id]');if(g){buzz(6);sessi
 $('#fDead').addEventListener('click',e=>{const g=e.target.closest('.deadRow [data-id]');if(g)sessionSheet(g.dataset.id)});
 function sessionSheet(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;const sp=SP[s.sp],ok=s.status==='done';
   openSheet(`<div style="display:flex;gap:14px;align-items:center"><div style="width:90px;height:100px;flex:none">${treeSVG(s.sp,ok?4:3,!ok,'',s.rare)}</div><div><h3>${s.rare?RARE[s.rare].name+' ':''}${esc(sp.name)}</h3><div class="muted" style="font-weight:800">${ok?'Grown successfully':'Withered'}</div></div></div>
-  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Mode</span><b>${s.mode==='sw'?'Stopwatch':'Timer · '+dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagColor(s.tag)};margin-right:6px"></span>${esc(s.tag)}</b><span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Left the app':'Gave up'}</b>`}</div><div class="btns"><button class="b1" data-x>Close</button></div>`,el=>el.querySelector('[data-x]').onclick=closeSheet)}
+  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Mode</span><b>${s.mode==='sw'?'Stopwatch':'Timer · '+dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagColor(s.tag)};margin-right:6px"></span>${esc(s.tag)}</b><span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Left the app':'Gave up'}</b>`}</div><div class="btns"><button class="b2" id="sEdit">Edit</button><button class="b1" data-x>Close</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#sEdit').onclick=()=>editSession(id)})}
+
+// Fix a session after the fact: change its tag, shorten it (forgot to stop), or delete it
+function editSession(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;const ok=s.status==='done',max=Math.max(1,Math.round(s.focusMs/MIN)),tags=[...new Set([s.tag,...S.tags.map(t=>t.n)])];
+  const refund=n=>{const a=Math.min(n,S.coins);if(a>0){S.coins-=a;S.tx.unshift({t:Date.now(),a:-a,l:'Session corrected'})}};
+  const finish=m=>{save();closeSheet();RENDER[cur]();setCoins();toast(m)};
+  openSheet(`<h3>Edit session</h3><p class="muted small">${fmtD(s.start,{weekday:'long',day:'numeric',month:'long'})}, ${fmtT(s.start)}</p>
+   <label class="fl">Tag<select class="field" id="eTag">${tags.map(t=>`<option ${t===s.tag?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
+   ${ok?`<label class="fl">Minutes focused<input class="field" id="eMin" type="number" inputmode="numeric" min="1" max="${max}" value="${max}"></label><p class="muted small">Forgot to stop? Enter the time you really did. You can shorten a session but not lengthen it, and its coins adjust to match.</p>`:''}
+   <div class="btns"><button class="b2" data-x>Cancel</button><button class="b1" id="eOk">Save</button></div><button class="delLink" id="eDel">Delete session</button>`,el=>{
+   el.querySelector('[data-x]').onclick=closeSheet;
+   el.querySelector('#eOk').onclick=()=>{if(ok){const m=Math.round(+el.querySelector('#eMin').value);if(!(m>=1&&m<=max))return toast(`Enter 1 to ${max} minutes`);
+      if(m<max){const c=Math.floor(coinsFor(m)*(s.combo?1.5:1));s.end=s.start+Math.round((s.end-s.start)*m*MIN/s.focusMs);s.focusMs=m*MIN;s.planned=m;if(c<s.coins){refund(s.coins-c);s.coins=c}}}
+     s.tag=el.querySelector('#eTag').value;s.at=Date.now();finish('Session updated')};
+   el.querySelector('#eDel').onclick=async()=>{const y=await ask({title:'Delete this session?',body:`It will be removed from your forest and statistics${s.coins?`, along with the ${s.coins} coins it earned`:''}.`,ok:'Delete',danger:true});
+     if(y){S.sessions=S.sessions.filter(x=>x.id!==id);S.gone[id]=Date.now();refund(s.coins||0);finish('Session deleted')}}})}
 
 // ================= statistics =================
 const ST={kind:'week',off:0,cal:0};
@@ -262,7 +283,7 @@ function buckets(r,kind){const b=[];let t=r.a;
   if(kind==='day')for(let h=0;h<24;h++)b.push({a:r.a+h*3600000,b:r.a+(h+1)*3600000,l:h%6===0?pad(h):''});
   else if(kind==='year')for(let m=0;m<12;m++)b.push({a:som(r.a,m),b:som(r.a,m+1),l:fmtD(som(r.a,m),{month:'narrow'})});
   else while(t<r.b){const n=addDays(t,1),d=new Date(t);b.push({a:t,b:n,l:kind==='week'?fmtD(t,{weekday:'narrow'}):(d.getDate()===1||d.getDate()%5===0?String(d.getDate()):'')});t=n}
-  const ok=done();b.forEach(k=>{k.v=0;k.n=0;k.tags={};ok.forEach(s=>{const o=Math.min(s.end,k.b)-Math.max(s.start,k.a);if(o>0){k.v+=o/MIN;k.n++;k.tags[s.tag]=(k.tags[s.tag]||0)+o/MIN}})});return b}
+  const ok=done();b.forEach(k=>{k.v=0;k.n=0;k.tags={};ok.forEach(s=>{const o=ovl(s,k.a,k.b);if(o>0){k.v+=o/MIN;k.n++;k.tags[s.tag]=(k.tags[s.tag]||0)+o/MIN}})});return b}
 function sumMin(r){return done().filter(s=>inR(s,r)).reduce((a,s)=>a+s.focusMs,0)/MIN}
 function delta(c,p){if(!p&&!c)return '';if(!p)return '<i class="up">New</i>';const d=Math.round((c-p)/p*100);return d===0?'<i>Same as before</i>':`<i class="${d>0?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(d)}% vs previous</i>`}
 let chartData=[];
@@ -278,7 +299,7 @@ function renderStats(){document.querySelectorAll('#sSeg button').forEach(b=>b.cl
   renderCal();renderCompare();
   const all=S.sessions,okA=done(),tot=okA.reduce((a,s)=>a+s.focusMs,0)/MIN;const days={};okA.forEach(s=>{const d=sod(s.start);days[d]=(days[d]||0)+s.focusMs/MIN});
   const best=Object.entries(days).sort((a,b)=>b[1]-a[1])[0];let streak=0,d=sod(Date.now());if(!days[d])d=addDays(d,-1);while(days[d]){streak++;d=addDays(d,-1)}
-  $('#sAll').innerHTML=[[dur(tot),'Total focus time'],[all.length,'Total sessions'],[okA.length,'Successful · trees planted'],[all.length-okA.length,'Failed sessions'],[streak+' day'+(streak===1?'':'s'),'Current streak'],[best?dur(best[1]):'–',best?'Best day · '+fmtD(+best[0],{day:'numeric',month:'short'}):'Best day'],[okA.length?dur(tot/okA.length):'–','Average session'],[S.tx.filter(t=>t.a>0).reduce((a,t)=>a+t.a,0),'Coins earned all time']].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('')}
+  $('#sAll').innerHTML=[[dur(tot),'Total focus time'],[all.length,'Total sessions'],[okA.length,'Successful · trees planted'],[all.length-okA.length,'Failed sessions'],[streak+' day'+(streak===1?'':'s'),'In a row with any focus'],[best?dur(best[1]):'–',best?'Best day · '+fmtD(+best[0],{day:'numeric',month:'short'}):'Best day'],[okA.length?dur(tot/okA.length):'–','Average session'],[S.tx.filter(t=>t.a>0).reduce((a,t)=>a+t.a,0),'Coins earned all time']].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('')}
 const chartEl=$('#sChart');
 let chartSel=null,cmpBarSel=null,cmpLineSel=null;
 function placeTip(fig,x,html){const t=document.createElement('div');t.className='tip';t.innerHTML=html;fig.appendChild(t);const W=fig.clientWidth,tw=t.offsetWidth;t.style.left=Math.max(4,Math.min(W-tw-4,x-tw/2))+'px'}
@@ -288,7 +309,7 @@ function drawChart(){const W=chartEl.clientWidth,H=chartEl.clientHeight;if(!W)re
   const nice=[15,30,60,90,120,180,240,360,480,720,1200,2400,4800,9600].find(n=>n>=mx)||Math.ceil(mx/600)*600;
   const L=40,B=24,Tp=10,w=(W-L-4)/d.length,bw=Math.max(2,Math.min(26,w*.62));const y=v=>Tp+(H-B-Tp)*(1-v/nice);
   let s='';[0,.5,1].forEach(f=>{const v=nice*f;s+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink2)" font-weight="700">${v?shortDur(v):'0'}</text>`});
-  const nonzero=d.filter(x=>x.v>0),avg=nonzero.reduce((a,x)=>a+x.v,0)/d.length;
+  const nonzero=d.filter(x=>x.v>0),first=Math.min(...done().map(s=>s.start)),live=d.filter(x=>x.a<=Date.now()&&x.b>first).length||1,avg=nonzero.reduce((a,x)=>a+x.v,0)/live;
   if(chartSel!=null&&!d[chartSel])chartSel=null;
   d.forEach((k,i)=>{const x=L+i*w+(w-bw)/2,hh=Math.max(k.v?3:0,H-B-y(k.v)+0)*1,sel=chartSel===i;if(sel)s+=`<rect x="${L+i*w}" y="${Tp}" width="${w}" height="${H-B-Tp}" rx="6" fill="var(--brand)" opacity=".12"/>`;s+=`<rect x="${x}" y="${H-B-hh}" width="${bw}" height="${hh}" rx="${Math.min(5,bw/2)}" fill="var(--brand)" opacity="${chartSel==null||sel?1:.35}"/>`;if(k.l&&(W>=420||d.length<=12||i%2===0))s+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--ink2)" font-weight="700">${k.l}</text>`});
   if(ST.kind!=='day'&&avg>0){s+=`<line x1="${L}" x2="${W}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--honey)" stroke-width="2" stroke-dasharray="5 4"/><text x="${W-2}" y="${y(avg)-6}" text-anchor="end" font-size="11" font-weight="800" fill="var(--ink)" paint-order="stroke" stroke="var(--card2)" stroke-width="4" stroke-linejoin="round">avg ${dur(avg)}</text>`}
@@ -299,7 +320,7 @@ function drawChart(){const W=chartEl.clientWidth,H=chartEl.clientHeight;if(!W)re
 chartEl.addEventListener('click',e=>{const h=e.target.closest('[data-i]');const i=h?+h.dataset.i:null;chartSel=(i===null||i===chartSel)?null:i;if(chartSel!=null)buzz(5);drawChart()});
 const chartRO=new ResizeObserver(drawChart);chartRO.observe(chartEl);
 // ================= compare (week vs week / month vs month) =================
-function tagMin(a,b,tag){let m=0;if(b<=a)return 0;done().forEach(s=>{if(tag!=='all'&&s.tag!==tag)return;const o=Math.min(s.end,b)-Math.max(s.start,a);if(o>0)m+=o});return m/MIN}
+function tagMin(a,b,tag){let m=0;if(b<=a)return 0;done().forEach(s=>{if(tag!=='all'&&s.tag!==tag)return;m+=ovl(s,a,b)});return m/MIN}
 const pStart=(unit,off)=>unit==='day'?addDays(sod(Date.now()),off):unit==='week'?addDays(sow(Date.now()),off*7):som(Date.now(),off);
 const shortDur=v=>v>=60?(v/60).toFixed(v>=600?0:1).replace(/\.0$/,'')+'h':Math.round(v)+'m';
 let CMP=null;
@@ -308,7 +329,7 @@ function renderCompare(){const c=S.cmp;const used=[...new Set([...S.tags.map(t=>
   const unit=c.unit,tag=c.tag,now=Date.now(),W=unit,D=unit==='day',curW=D?'today':`this ${W}`,prevW=D?'yesterday':`last ${W}`,pointW=D?'this time yesterday':`this point last ${W}`,cap=s=>s[0].toUpperCase()+s.slice(1);
   const per=[];for(let i=-7;i<=0;i++){const a=pStart(unit,i),b=pStart(unit,i+1);per.push({a,b,v:tagMin(a,Math.min(b,now),tag),cur:i===0})}
   const cur=per[7],prev=per[6],same=tagMin(prev.a,Math.min(prev.b,prev.a+(now-cur.a)),tag);
-  const past=per.slice(0,7),avg=past.reduce((x,p)=>x+p.v,0)/7,best=per.reduce((m,p)=>p.v>m.v?p:m,per[0]);
+  const first=Math.min(...done().map(s=>s.start)),past=per.slice(0,7).filter(p=>p.b>first),avg=past.length?past.reduce((x,p)=>x+p.v,0)/past.length:0,best=per.reduce((m,p)=>p.v>m.v?p:m,per[0]);
   const step=t=>D?t+3600000:addDays(t,1);
   const days=(a,b)=>{const out=[];let run=0;for(let t=a;t<b;t=step(t)){run+=tagMin(t,Math.min(step(t),now),tag);out.push(t<=now?run:null)}return out};
   cmpBarSel=null;cmpLineSel=null;
@@ -427,19 +448,24 @@ const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,''))
 const ghHeaders=tok=>({Authorization:`Bearer ${tok}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
 function ghErr(st){return new Error(st===401?'GitHub rejected the token. It may have expired, so reconnect with a new one.':st===403?'The token can’t write to this repo. Give it Contents: Read and write.':st===404?'Repo not found, or the token can’t see it.':`GitHub error ${st}`)}
 async function ghFile(method,body){const r=await fetch(`https://api.github.com/repos/${SY.repo}/contents/${FILE}`,{method,cache:'no-store',headers:{...ghHeaders(SY.token),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});return r}
-const fp=d=>JSON.stringify([d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,d.owned,d.decor,d.decorShown,(d.tags||[]).map(t=>t.n+(t.col||t.c)),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0]);
+const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0]);
 function mergeData(L,R){
   R=merge(defaults(),R);
   const keepLocal={settings:L.settings,timer:L.timer,lastMin:L.lastMin,mode:L.mode,selected:L.selected,tag:L.tag,showDead:L.showDead,cmp:L.cmp,goal:L.goal,biome:L.biome,freezes:L.freezes,settled:L.settled};
   if((R.resetAt||0)>(L.resetAt||0)){const n=Object.assign(R,keepLocal);if(!n.owned.includes(n.selected))n.selected='oak';if(!n.tags.some(t=>t.n===n.tag))n.tag=n.tags[0].n;n.coins=n.tx.reduce((a,t)=>a+t.a,0);return n}
   if((L.resetAt||0)>(R.resetAt||0))return L;
-  const ids=new Set(L.sessions.map(s=>s.id));R.sessions.forEach(s=>{if(s&&!ids.has(s.id)&&SP[s.sp]&&typeof s.start==='number')L.sessions.push(s)});L.sessions.sort((a,b)=>a.start-b.start);
+  const fresh=!L.sessions.length&&!L.tx.length;if(fresh){L.goal=R.goal;L.biome=R.biome;if(SP[R.selected])L.selected=R.selected}
+  ['gone','tagsGone'].forEach(k=>Object.entries(R[k]||{}).forEach(([i,t])=>{if(!(L[k][i]>=t))L[k][i]=t}));
+  const mine=new Map(L.sessions.map(s=>[s.id,s]));R.sessions.forEach(s=>{const l=s&&mine.get(s.id);if(l&&(s.at||0)>(l.at||0))Object.assign(l,s)});
+  const ids=new Set(L.sessions.map(s=>s.id));R.sessions.forEach(s=>{if(s&&!ids.has(s.id)&&SP[s.sp]&&typeof s.start==='number')L.sessions.push(s)});L.sessions=L.sessions.filter(s=>!L.gone[s.id]).sort((a,b)=>a.start-b.start);
   const k=t=>t.t+'|'+t.a+'|'+t.l,tk=new Set(L.tx.map(k));R.tx.forEach(t=>{if(t&&!tk.has(k(t)))L.tx.push(t)});L.tx.sort((a,b)=>b.t-a.t);
   L.owned=[...new Set([...L.owned,...R.owned.filter(x=>SP[x])])];
   L.decor=[...new Set([...L.decor,...R.decor.filter(x=>DECOR.some(d=>d.id===x))])];
   L.decorShown=[...new Set([...L.decorShown,...R.decorShown.filter(x=>L.decor.includes(x))])];
   R.tags.forEach(t=>{if(!t||!t.n)return;const l=L.tags.find(x=>x.n===t.n);if(!l)L.tags.push(t);else if((t.at||0)>(l.at||0)){l.col=t.col;l.at=t.at}});
+  L.tags=L.tags.filter(t=>!((L.tagsGone[t.n]||0)>(t.at||0)));if(!L.tags.length)L.tags.push({n:'Focus',c:0,at:Date.now()});if(!L.tags.some(t=>t.n===L.tag))L.tag=fresh&&L.tags.some(t=>t.n===R.tag)?R.tag:L.tags[0].n;
   Object.entries(R.ach||{}).forEach(([k,v])=>{if(!L.ach[k]||v<L.ach[k])L.ach[k]=v});L.frozen=[...new Set([...L.frozen,...(R.frozen||[])])];L.chestDay=Math.max(L.chestDay||0,R.chestDay||0);L.recapSeen=Math.max(L.recapSeen||0,R.recapSeen||0);
+  L.freezes=Math.min(FREEZE_MAX,Math.max(0,L.tx.filter(t=>t.l==='Bought a streak freeze').length-L.frozen.length));
   L.coins=L.tx.reduce((a,t)=>a+t.a,0);return L}
 let syncing=false,syncT=null;
 function scheduleSync(ms=15000){if(!syncOn())return;clearTimeout(syncT);syncT=setTimeout(()=>sync(),ms)}
@@ -500,5 +526,16 @@ if(syncOn())scheduleSync(1500);
 settleStreak();checkAch();renderHome();setTimeout(maybeRecap,1600);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){settleStreak();if(cur==='home')renderHome();setTimeout(maybeRecap,600)}});
 $('#albumBtn').onclick=()=>{buzz(6);albumSheet()};$('#awardsBtn').onclick=()=>{buzz(6);awardsSheet()};$('#shareBtn').onclick=()=>{buzz(6);shareForest()};$('#levelCard').onclick=()=>{buzz(6);biomeSheet()};$('#recapBtn').onclick=()=>{buzz(6);recapSheet(sow(Date.now()))};
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+// Android back button: close what's open, then go to the timer, then leave
+const armBack=()=>{if(!history.state||!history.state.g)try{history.pushState({g:1},'','#'+cur)}catch(e){}};
+document.addEventListener('click',armBack,true);
+window.addEventListener('popstate',()=>{if(history.state&&history.state.g)return;if(sheetOpen()){closeSheet();armBack()}else if($('#result').classList.contains('on')){$('#rAgain').click();armBack()}else if(T())toast('Press back again to leave. Your timer keeps running');else if(cur!=='home'){go('home');armBack()}else toast('Press back again to leave')});
+// Ask the browser not to clear our data when the phone runs low on space
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+// Offline support, plus updates that install themselves while the app is in the background
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){let fresh=false;const had=!!navigator.serviceWorker.controller;
+  const swap=()=>{if(fresh&&document.hidden&&!T()&&!sheetOpen()&&!$('#result').classList.contains('on')&&!syncing)location.reload()};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){fresh=true;swap()}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)swap();else navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})});
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 }

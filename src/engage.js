@@ -7,7 +7,7 @@ const cap1=s=>s[0].toUpperCase()+s.slice(1);
 
 // ---- goal + streak ----
 function goalTag(){if(S.goal.tag==null)S.goal.tag=done().some(s=>s.tag==='Study')?'Study':'all';return S.goal.tag}
-function dayTotals(tag){const m={};done().forEach(s=>{if(tag&&tag!=='all'&&s.tag!==tag)return;let a=s.start;while(a<s.end){const d=sod(a),nb=Math.min(s.end,addDays(d,1));m[d]=(m[d]||0)+(nb-a)/MIN;a=nb}});return m}
+function dayTotals(tag){const m={};done().forEach(s=>{if(tag&&tag!=='all'&&s.tag!==tag)return;let a=s.start;while(a<s.end){const d=sod(a),nb=Math.min(s.end,addDays(d,1));m[d]=(m[d]||0)+ovl(s,a,nb)/MIN;a=nb}});return m}
 function streakInfo(){const m=dayTotals(goalTag()),g=S.goal.min,fz=new Set(S.frozen),today=sod(Date.now()),met=d=>(m[d]||0)>=g;
   const keys=Object.keys(m).map(Number),first=keys.length?Math.min(...keys):today;let cur=0,d=today;if(met(d))cur++;d=addDays(d,-1);
   while(d>=first){if(met(d))cur++;else if(!fz.has(d))break;d=addDays(d,-1)}
@@ -25,12 +25,12 @@ function renderGoalStrip(){const si=streakInfo(),g=S.goal.min,tg=goalTag(),f=si.
   renderBanner(si)}
 function comboLeft(){const last=done().slice(-1)[0];if(!last||last.focusMs<10*MIN)return 0;const r=last.end+COMBO_MS-Date.now();return r>0?r:0}
 function renderBanner(si){const el=$('#homeBanner');if(!el)return;si=si||streakInfo();const now=new Date(),cl=comboLeft();let h='';
-  if(cl)h=`<div class="hb combo"><span><b>Combo ready</b> · ${clock(cl)} left · start now for 1.5× coins</span></div>`;
-  else if(si.cur>0&&!si.metToday&&now.getHours()>=17)h=`<div class="hb risk">${FLAME}<span>Your ${si.cur}-day streak is at risk · <b>${dur(S.goal.min-si.todayMin)}</b> to go${S.freezes?` (${S.freezes} freeze${S.freezes>1?'s':''} saved)`:''}</span></div>`;
-  else if(S.chestDay!==sod(Date.now()))h=`<div class="hb chest">${CHEST_SVG}<span>Daily chest waiting · finish a 10-minute session to open it</span></div>`;
+  if(cl)h=`<div class="hb combo"><span><b>1.5× coins</b> if you start in the next ${clock(cl)}</span></div>`;
+  else if(si.cur>0&&!si.metToday&&now.getHours()>=17)h=`<div class="hb risk">${FLAME}<span><b>${dur(Math.max(1,S.goal.min-si.todayMin))}</b> to go to keep your ${si.cur}-day streak</span></div>`;
+  else if(S.chestDay!==sod(Date.now()))h=`<div class="hb chest">${CHEST_SVG}<span>Focus for 10 minutes to open today’s chest</span></div>`;
   if(el._last!==h){el._last=h;el.innerHTML=h}}
 const CHEST_SVG='<svg viewBox="0 0 24 24" class="chestI" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2" fill="#b7793e"/><path d="M3 11a9 5 0 0 1 18 0v1H3z" fill="#d08c4a"/><rect x="3" y="12" width="18" height="2" fill="#f2c94c"/><rect x="10.5" y="11" width="3" height="5" rx="1" fill="#f2c94c"/></svg>';
-setInterval(()=>{if(cur==='home'&&!T()&&!document.hidden)renderBanner()},1000);
+let bn=0;setInterval(()=>{if(cur==='home'&&!T()&&!document.hidden&&(comboLeft()||$('.hb.combo')||++bn%30===0))renderBanner()},1000);
 function goalSheet(){const tags=[...new Set([...S.tags.map(t=>t.n),...done().map(s=>s.tag)])];const draw=el=>{const si=streakInfo();
   el.querySelector('#gBody').innerHTML=`<div class="rowi" style="padding:0"><span class="lbl">Daily goal</span><span class="stepper"><button data-gs="-15" aria-label="Less">−</button><b>${dur(S.goal.min)}</b><button data-gs="15" aria-label="More">+</button></span></div>
    <div class="rowi" style="padding:0"><span class="lbl">Counts</span><select class="sel" id="gTag"><option value="all">All tags</option>${tags.map(t=>`<option value="${esc(t)}" ${t===goalTag()?'selected':''}>${esc(t)}</option>`).join('')}</select></div>

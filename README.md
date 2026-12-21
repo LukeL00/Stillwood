@@ -30,6 +30,7 @@ Once it's installed, Stillwood opens full screen and works offline.
 - 19 awards with coin rewards, a tree album with silhouettes for species you haven't grown, and two trees you can only earn (Ancient Oak, Starlight Pine)
 - Forest levels by total hours, unlocking new scenery: Meadow, Lakeside, Rolling Hills, Mountain Valley, Northern Lights
 - Personal-best alerts, a weekly recap (pops up on Sunday evening or next time you open it), and shareable forest and weekly images
+- Edit any session (tap its tree, then Edit): change its tag, shorten it if you forgot to stop, or delete it
 - Statistics: period totals and trends, bar charts, tag and tree breakdowns, calendar history, all-time records
 - Tags with colours you choose (16 swatches or any custom colour); new tags pick an unused colour
 - Christmas theme: falling snow, decorated trees, presents, snowy forest and festive colours. Auto mode turns it on through December and off after 6 January (Settings → Appearance)
@@ -66,4 +67,4 @@ manifest.webmanifest, sw.js, icons/   install and offline support
 python3 -m http.server 8000     # then open http://localhost:8000
 ```
 
-When you release a change, bump `VERSION` in `sw.js` so installed copies pick it up.
+`build.sh` also stamps a new `VERSION` into `sw.js`, so installed copies pick up each release by themselves: the app fetches it when opened and switches over next time it's in the background.

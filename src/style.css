@@ -270,8 +270,8 @@ body.xmas .tab.on{color:var(--berry)}
 body.xmas .bigbtn,body.xmas .chip.on,body.xmas .solid{color:#b8323f}
 body.xmas .disc{background:radial-gradient(circle at 50% 35%,#fbfdfe 0,#eef4f7 60%,#d9e6ec 100%)}
 body.xmas.dark .disc{background:radial-gradient(circle at 50% 35%,#3a4a50 0,#2f3d43 60%,#28343a 100%)}
-body.xmas .disc .mound{background:radial-gradient(ellipse at 50% 22%,#fff 0 38%,transparent 40%),radial-gradient(ellipse at 50% 30%,var(--soil),var(--soil2))}
-.gifts{display:none;position:absolute;left:6%;right:6%;bottom:13%;height:auto;pointer-events:none}
+body.xmas .disc .mound{background:radial-gradient(ellipse 50% 40% at 50% 38%,#fff 0 88%,rgba(255,255,255,0) 100%),radial-gradient(ellipse at 50% 30%,var(--soil),var(--soil2))}
+.gifts{display:none;position:absolute;left:15%;right:15%;bottom:14%;height:auto;pointer-events:none}
 body.xmas .gifts{display:block}
 .snow{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 .snow i{position:absolute;top:-10px;border-radius:50%;background:#fff;animation:snowfall linear infinite;will-change:transform}
@@ -325,3 +325,36 @@ body.dark #v-forest.b-lake{background:linear-gradient(180deg,#16313d,var(--card)
 body.dark #v-forest.b-hills{background:linear-gradient(180deg,#1d3324,var(--card) 72%)}
 body.dark #v-forest.b-mountain{background:linear-gradient(180deg,#1c2733,var(--card) 72%)}
 .hb b{white-space:nowrap}
+
+/* ---------- fit the timer screen to the phone, no scrolling to reach Start ---------- */
+.view{scrollbar-width:none}.view::-webkit-scrollbar,.sheet::-webkit-scrollbar{display:none}
+#v-home{display:flex;flex-direction:column;padding-bottom:14px}
+#v-home>*{flex:none}
+#v-home .stage{flex:1 1 0;width:auto;min-height:170px;max-height:min(320px,86vw);align-self:center;margin:10px 0 0}
+#v-home .topbar{padding-top:calc(env(safe-area-inset-top) + 10px)}
+#v-home .homeHead{margin-top:10px}
+#v-home .modeSeg{margin-top:12px;width:min(260px,76vw)}
+#v-home .timer{font-size:clamp(46px,15vw,66px);margin-top:10px}
+#v-home .presets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto;gap:6px;margin-top:12px;width:min(100% - 28px,420px);align-self:center}
+#v-home .chip{padding:0;min-height:42px}#v-home .chip:last-child{padding:0 11px;white-space:nowrap}
+#v-home .swNote{margin-top:12px;min-height:42px;display:grid;place-items:center}
+#v-home .bigbtn{margin-top:14px;align-self:center;min-width:210px}
+#v-home .miniGrove{margin-top:auto;padding-top:10px}
+@media(max-height:760px){.miniGrove{display:none}}
+#modeSeg button.on{background:#fff;color:var(--brand2)}#modeSeg button{color:#fff}
+body.dark #modeSeg button.on,body.dark .chip.on,body.dark .bigbtn,body.dark .solid{color:#1f5a43}
+body.xmas #modeSeg button.on,body.xmas .chip.on,body.xmas .bigbtn,body.xmas .solid{color:#b8323f}
+/* snow falls behind the text, not over it */
+#v-home>*:not(.snow),#focus>*:not(.snow){position:relative;z-index:1}
+.hb{white-space:nowrap}
+/* sheets */
+.grabZone{padding:10px 0 12px;margin:-10px 0 0;touch-action:none;cursor:grab}.grabZone .grab{margin:0 auto}
+.fl{display:block;font-weight:800;font-size:14px;margin-top:12px}.fl .field{margin-top:6px;font-weight:700}
+.delLink{display:block;width:100%;min-height:48px;margin-top:8px;color:var(--danger);font-weight:800}
+/* long reward lists scroll instead of running off the screen */
+.result{overflow-y:auto;justify-content:flex-start}.result>:first-child{margin-top:auto}.result>:last-child{margin-bottom:auto}.result>*{flex:none}
+.focus{overflow-y:auto}.focus>*{flex:none}
+body.dark #v-forest.b-aurora .levelCard,body.dark #v-forest.b-aurora .pillBtn{color:var(--ink)}
+/* hidden message bubble must not peek out at the top; the screen area itself never scrolls */
+.toast:not(.on){visibility:hidden;transition:transform .3s,visibility 0s .3s}
+main{overflow:clip}
