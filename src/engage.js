@@ -26,6 +26,7 @@ function renderGoalStrip(){const si=streakInfo(),g=S.goal.min,tg=goalTag(),f=si.
 function comboLeft(){const last=done().slice(-1)[0];if(!last||last.focusMs<10*MIN)return 0;const r=last.end+COMBO_MS-Date.now();return r>0?r:0}
 function renderBanner(si){const el=$('#homeBanner');if(!el)return;si=si||streakInfo();const now=new Date(),cl=comboLeft();let h='';
   if(cl)h=`<div class="hb combo"><span><b>1.5× coins</b> if you start in the next ${clock(cl)}</span></div>`;
+  else if(tagFree(S.tag))h=`<div class="hb">${NOPHONE}<span>Screen-free: other apps wither your tree</span></div>`;
   else if(si.cur>0&&!si.metToday&&now.getHours()>=17)h=`<div class="hb risk">${FLAME}<span><b>${dur(Math.max(1,S.goal.min-si.todayMin))}</b> to go to keep your ${si.cur}-day streak</span></div>`;
   else if(S.chestDay!==sod(Date.now()))h=`<div class="hb chest">${CHEST_SVG}<span>Focus for 10 minutes to open today’s chest</span></div>`;
   if(el._last!==h){el._last=h;el.innerHTML=h}}

@@ -11,8 +11,8 @@ const freeColour=()=>PALETTE.find(c=>!S.tags.some(t=>tcol(t).toLowerCase()===c))
 const XQUOTES=['Cosy focus, warm results.','Quiet as fresh snow.','One more session, then cocoa.','Small lights make a bright tree.','Wrap up this task like a gift.'];
 const QUOTES=['Stay with it. Your tree is listening.','Small roots, steady growth.','Phone down, mind up.','One task. One tree.','The quiet work is the real work.','Breathe, then keep going.','Every minute is a new ring in the trunk.','Let the noise settle like leaves.'];
 const defaults=()=>({v:1,coins:0,owned:['oak'],decor:[],decorShown:[],selected:'oak',sessions:[],tx:[],timer:null,
-  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4}],tag:'Focus',lastMin:25,mode:'timer',resetAt:0,gone:{},tagsGone:{},goal:{min:120,tag:null},freezes:0,frozen:[],settled:0,chestDay:0,ach:{},biome:'auto',recapSeen:0,cmp:{unit:'week',tag:null},showDead:false,
-  settings:{festive:'auto',defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,name:''}});
+  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4},{n:'Screen-free',c:6,free:true}],tag:'Focus',lastMin:25,mode:'timer',resetAt:0,sfAdded:false,gone:{},tagsGone:{},goal:{min:120,tag:null},freezes:0,frozen:[],settled:0,chestDay:0,ach:{},biome:'auto',recapSeen:0,cmp:{unit:'week',tag:null},showDead:false,
+  settings:{sfMode:'auto',festive:'auto',defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,name:''}});
 let S, memOnly=false;
 function merge(d,o){if(!o||typeof o!=='object')return d;for(const k in d){if(o[k]===undefined)o[k]=d[k];else if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))o[k]=merge(d[k],o[k])}return o}
 function load(){try{const r=localStorage.getItem(KEY);S=r?merge(defaults(),JSON.parse(r)):defaults()}catch(e){S=defaults();memOnly=true}}
@@ -141,21 +141,22 @@ function renderHome(){const sp=SP[S.selected]||SP.oak;$('#homeTree').innerHTML=t
 function renderMiniGrove(){const list=done().slice(-14);const W=400,H=70;let s=`<path d="M0 ${H} L0 46 Q100 26 200 40 T400 34 L400 ${H}Z" fill="rgba(255,255,255,.12)"/><path d="M0 ${H} L0 56 Q120 44 240 54 T400 50 L400 ${H}Z" fill="rgba(0,0,0,.08)"/>`;
   list.forEach((t,i)=>{const n=list.length,x=W/2+(i-(n-1)/2)*26+(i%2?6:-6),y=(i%2?38:44),h=i%2?30:36;s+=`<svg x="${x-h*.42}" y="${y-h*.9}" width="${h*.83}" height="${h}" viewBox="0 0 100 120">${treeG(t.sp,4,false,t.rare)}</svg>`});
   $('#miniGrove').innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax meet">${s}</svg>`}
-function renderTagPill(){$('#tagName').textContent=S.tag;$('#tagPill').style.setProperty('--tagc',tagColor(S.tag))}
+function renderTagPill(){$('#tagName').innerHTML=esc(S.tag)+(tagFree(S.tag)?NOPHONE:'');$('#tagPill').style.setProperty('--tagc',tagColor(S.tag))}
 $('#tagPill').onclick=()=>tagSheet();
-function tagSheet(){const draw=el=>{el.querySelector('.tagList').innerHTML=S.tags.map(t=>`<button class="tagBtn ${t.n===S.tag?'on':''}" data-t="${esc(t.n)}"><i style="background:${tcol(t)}"></i>${esc(t.n)}</button>`).join('')};
+function tagSheet(){const draw=el=>{el.querySelector('.tagList').innerHTML=S.tags.map(t=>`<button class="tagBtn ${t.n===S.tag?'on':''}" data-t="${esc(t.n)}"><i style="background:${tcol(t)}"></i>${esc(t.n)}${t.free?NOPHONE:''}</button>`).join('')};
   openSheet(`<h3>What are you focusing on?</h3><p class="muted small">Tags group your sessions in Statistics.</p><div class="tagList"></div><div class="btns"><button class="b2" id="mTags">Manage tags</button><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
-  el.querySelector('.tagList').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;S.tag=b.dataset.t;save();renderTagPill();draw(el);buzz(6)};el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#mTags').onclick=manageTags})}
+  el.querySelector('.tagList').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;S.tag=b.dataset.t;save();renderTagPill();renderBanner();draw(el);buzz(6)};el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#mTags').onclick=manageTags})}
 function swatches(sel,key){return `<div class="swatches">${PALETTE.map(c=>`<button class="swc ${c===sel?'on':''}" style="background:${c}" data-pick="${key}" data-c="${c}" aria-label="Colour ${c}"></button>`).join('')}<label class="swc custom ${PALETTE.includes(sel)?'':'on'}" aria-label="Custom colour" style="${PALETTE.includes(sel)?'':`--cc:${sel}`}"><input type="color" value="${sel}" data-pick="${key}"></label></div>`}
 function manageTags(){let open=null,newCol=freeColour();
-  const draw=el=>{el.querySelector('#tl').innerHTML=S.tags.map((t,i)=>`<li class="tagRow"><button class="colDot" style="background:${tcol(t)}" data-open="${i}" aria-label="Change colour of ${esc(t.n)}"></button><span class="tagName">${esc(t.n)}</span>${S.tags.length>1?`<button class="b2 rm" data-del="${i}">Remove</button>`:''}</li>${open===i?`<li class="pickRow">${swatches(tcol(t),i)}</li>`:''}`).join('');
+  const draw=el=>{el.querySelector('#tl').innerHTML=S.tags.map((t,i)=>`<li class="tagRow"><button class="colDot" style="background:${tcol(t)}" data-open="${i}" aria-label="Change colour of ${esc(t.n)}"></button><span class="tagName">${esc(t.n)}${t.free?NOPHONE:''}</span>${S.tags.length>1?`<button class="b2 rm" data-del="${i}">Remove</button>`:''}</li>${open===i?`<li class="pickRow">${swatches(tcol(t),i)}<button class="rowi sfRow" data-free="${i}"><span><span class="lbl">Screen-free</span><span class="sub">Using another app withers the tree. Locking your phone is fine</span></span>${sw(t.free)}</button></li>`:''}`).join('');
     el.querySelector('#newDot').style.background=newCol;el.querySelector('#newPick').innerHTML=open==='new'?swatches(newCol,'new'):''};
   const setCol=(key,c,el)=>{if(!isHex(c))return;c=c.toLowerCase();if(key==='new'){newCol=c}else{const t=S.tags[+key];if(!t)return;t.col=c;t.at=Date.now();save();renderTagPill();if(cur==='stats')renderStats()}buzz(6);draw(el)};
-  openSheet(`<h3>Tags</h3><p class="muted small">Tap a colour dot to change it.</p><ul class="txl" id="tl"></ul>
+  openSheet(`<h3>Tags</h3><p class="muted small">Tap a colour dot to change the colour or make a tag screen-free.</p><ul class="txl" id="tl"></ul>
   <div class="addRow"><button class="colDot" id="newDot" data-open="new" aria-label="Colour for new tag"></button><input class="field" id="newTag" maxlength="18" placeholder="New tag name"><button class="b1" id="addTag">Add</button></div><div id="newPick"></div>
   <div class="btns"><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
   el.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){const k=o.dataset.open==='new'?'new':+o.dataset.open;open=open===k?null:k;draw(el);return}
     const pk=e.target.closest('button[data-pick]');if(pk){setCol(pk.dataset.pick,pk.dataset.c,el);return}
+    const fr=e.target.closest('[data-free]');if(fr){const t=S.tags[+fr.dataset.free];t.free=!t.free;t.at=Date.now();save();buzz(8);draw(el);renderTagPill();return}
     const d=e.target.closest('[data-del]');if(d){const [r]=S.tags.splice(+d.dataset.del,1);S.tagsGone[r.n]=Date.now();if(S.tag===r.n)S.tag=S.tags[0].n;open=null;save();draw(el);renderTagPill();return}});
   el.addEventListener('change',e=>{const inp=e.target.closest('input[type=color][data-pick]');if(inp)setCol(inp.dataset.pick,inp.value,el)});
   el.querySelector('#addTag').onclick=()=>{const v=el.querySelector('#newTag').value.trim();if(!v)return toast('Type a tag name');if(S.tags.some(t=>t.n.toLowerCase()===v.toLowerCase()))return toast('That tag already exists');S.tags.push({n:v,col:newCol,at:Date.now()});save();el.querySelector('#newTag').value='';open=null;newCol=freeColour();draw(el);toast(`Added “${v}”`)};
@@ -174,8 +175,9 @@ const elapsed=t=>Math.max(0,(t.pausedAt??Date.now())-t.start-t.pausedTotal);
 const endAt=t=>t.start+t.pausedTotal+t.planned;
 const stageFor=p=>p<.1?0:p<.3?1:p<.55?2:p<.8?3:4;
 $('#plantBtn').onclick=async()=>{Snd.ac();if(T())return showFocus();
-  S.timer={combo:comboLeft()>0,sp:S.selected,tag:S.tag,mode:S.mode==='sw'?'sw':'timer',planned:S.mode==='sw'?SWMAX:S.lastMin*MIN,start:Date.now(),pausedAt:null,pausedTotal:0,lastSeen:Date.now(),hiddenAt:null};save();
+  S.timer={sf:tagFree(S.tag),combo:comboLeft()>0,sp:S.selected,tag:S.tag,mode:S.mode==='sw'?'sw':'timer',planned:S.mode==='sw'?SWMAX:S.lastMin*MIN,start:Date.now(),pausedAt:null,pausedTotal:0,lastSeen:Date.now(),hiddenAt:null};save();
   Snd.play('plant');buzz(20);showFocus();Snd.ambient(S.settings.ambient);
+  if(T().sf)await sfWatch(true);
   if(S.settings.notify&&'Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch(e){}}};
 function showFocus(){const t=T();if(!t)return;$('#focus').classList.add('on');$('#tabs').classList.add('hide');lastStage=-1;lastTick='';$('#fRing').innerHTML=ringSVG(0,false,true);setBar();
   $('#fTag').innerHTML=`<span class="dot" style="background:${tagColor(t.tag)};width:10px;height:10px;border-radius:50%"></span>${esc(t.tag)}`;
@@ -184,12 +186,12 @@ function showFocus(){const t=T();if(!t)return;$('#focus').classList.add('on');$(
   setCoins();tick();clearInterval(tickI);tickI=setInterval(tick,250);schedule()}
 function schedule(){clearTimeout(doneT);const t=T();if(!t||t.pausedAt)return;doneT=setTimeout(tick,Math.max(0,endAt(t)-Date.now())+30)}
 function tick(){const t=T();if(!t)return;const sw=isSW(t),e=elapsed(t),p=Math.min(1,e/(sw?SWFULL:t.planned));
-  if(!t.pausedAt&&Date.now()>=endAt(t))return complete();
+  if(!t.pausedAt&&Date.now()>=endAt(t)){if(t.sfWait||(t.sf&&document.hidden&&!SF.lock))return;return complete()}
   const key=(sw?Math.floor(e/1000):Math.ceil((t.planned-e)/1000))+(t.pausedAt?'p':'');if(key===lastTick)return;lastTick=key;
   $('#focusTimer').textContent=sw?clock(Math.floor(e/1000)*1000):clock(t.planned-e);$('#fRing').lastElementChild.style.strokeDashoffset=2*Math.PI*135*(1-(sw?(e%(60*MIN))/(60*MIN):p));$('#focus').classList.toggle('paused',!!t.pausedAt);
   const st=stageFor(p);if(st!==lastStage){const tb=$('#focusTree');tb.innerHTML=treeSVG(t.sp,st,false);if(lastStage>=0){tb.classList.remove('pop');void tb.offsetWidth;tb.classList.add('pop');buzz(10)}lastStage=st}
   $('#focusMeta').textContent=sw?`${STAGE_NAMES[st]} · ${SP[t.sp].name} · Stopwatch`:`${STAGE_NAMES[st]} · ${SP[t.sp].name} · ${dur(t.planned/MIN)} session`;
-  if(t.combo)$('#focusMeta').textContent+=' · 1.5× combo';const inCancel=e<10000&&!t.pausedAt;$('#giveBtn').textContent=inCancel?`Cancel (${Math.ceil((10000-e)/1000)})`:sw?'Stop':'Give up';
+  if(t.sf)$('#focusMeta').textContent='Screen-free: lock your phone or stay here';if(t.combo)$('#focusMeta').textContent+=' · 1.5× combo';const inCancel=e<10000&&!t.pausedAt;$('#giveBtn').textContent=inCancel?`Cancel (${Math.ceil((10000-e)/1000)})`:sw?'Stop':'Give up';
   $('#pauseBtn').textContent=t.pausedAt?'Resume':'Pause';}
 function stopLoops(){clearInterval(tickI);clearTimeout(doneT);clearInterval(quoteI);tickI=null;Snd.stopAmb()}
 function hideFocus(){stopLoops();$('#focus').classList.remove('on');$('#tabs').classList.remove('hide')}
@@ -213,18 +215,19 @@ function notify(s){if(!S.settings.notify)return;
     (navigator.serviceWorker?navigator.serviceWorker.getRegistration():Promise.resolve(null)).then(r=>r?r.showNotification('Your tree has grown',o):new Notification('Your tree has grown',o)).catch(()=>{})}}
 function showResult(s,rw){rw=rw||{ex:[],bonus:0};const total=s.coins+rw.bonus;const r=$('#result'),ok=s.status==='done',sp=SP[s.sp];r.classList.toggle('fail',!ok);
   r.innerHTML=ok?`<div class="bigTree pop-in">${treeSVG(s.sp,4,false,'',s.rare)}</div><h1>${s.rare?`A rare ${RARE[s.rare].name} ${esc(sp.name)}!`:`Your ${esc(sp.name)} has grown!`}</h1><div>${dur(s.planned)} of focus added to your forest</div><div class="reward" id="rw">+${total} ${COIN}</div>${rw.ex.length?`<div class="extras">${rw.ex.map(x=>`<span class="ex ${x.c}">${esc(x.t)}</span>`).join('')}</div>`:''}<div class="row"><button class="solid" id="rAgain">Plant again</button><button class="ghost" id="rForest">See forest</button></div>`
-  :`<div class="bigTree">${treeSVG(s.sp,3,true)}</div><h1>Your tree withered</h1><div>${s.reason==='left'?'You left Stillwood for too long':'You gave up'} after ${clock(s.focusMs)} of focus.</div><div class="row"><button class="solid" id="rAgain">Try again</button><button class="ghost" id="rForest">Close</button></div>`;
+  :`<div class="bigTree">${treeSVG(s.sp,3,true)}</div><h1>Your tree withered</h1><div>${s.reason==='left'?'You used another app':'You gave up'} after ${clock(s.focusMs)} of focus.</div><div class="row"><button class="solid" id="rAgain">Try again</button><button class="ghost" id="rForest">Close</button></div>`;
   r.classList.add('on');setBar();if(ok){leaves(s.rare?40:26);if(s.rare||rw.ex.length)setTimeout(()=>Snd.play('coin'),700)}
   const close=(to)=>{r.classList.remove('on');go(to);if(ok){const from=S.coins-total;setCoins(from);const target=to==='home'?$('#coinPill'):null;if(target)flyCoins($('#homeTimer'),target);else Snd.play('coin')}};
   r.querySelector('#rAgain').onclick=()=>close('home');r.querySelector('#rForest').onclick=()=>close(ok?'forest':'home')}
 document.addEventListener('visibilitychange',()=>{const t=T();if(!t)return;
-  if(document.hidden){t.hiddenAt=Date.now();t.lastSeen=t.hiddenAt;save();return}
+  if(document.hidden){t.hiddenAt=Date.now();t.lastSeen=t.hiddenAt;save();if(t.sf)sfHide();return}
   // Leaving the app or locking the screen never harms the tree: the timer keeps running on real time.
-  t.hiddenAt=null;save();tick();schedule()});
+  const h=t.hiddenAt;t.hiddenAt=null;save();if(t.sf&&sfReturn(t,h))return;tick();schedule()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){const was=FESTIVE;applyTheme();if(was!==FESTIVE)RENDER[cur]()}});
 window.addEventListener('pagehide',()=>{const t=T();if(t){t.lastSeen=Date.now();save()}});
 function restore(){const t=T();if(!t)return;if(t.pausedAt)return showFocus();
-  t.hiddenAt=null;showFocus()}
+  const h=t.sfWait||t.hiddenAt||(t.sf&&t.lastSeen);t.hiddenAt=null;t.sfWait=null;
+  if(t.sf){if(h&&Date.now()-h>SF_GRACE)t.sfWait=h;sfWatch(false)}showFocus();if(t.sfWait)sfAsk(t)}
 
 // ================= forest =================
 const F={kind:'day',off:0};
@@ -256,7 +259,7 @@ $('#land').onclick=e=>{const g=e.target.closest('[data-id]');if(g){buzz(6);sessi
 $('#fDead').addEventListener('click',e=>{const g=e.target.closest('.deadRow [data-id]');if(g)sessionSheet(g.dataset.id)});
 function sessionSheet(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;const sp=SP[s.sp],ok=s.status==='done';
   openSheet(`<div style="display:flex;gap:14px;align-items:center"><div style="width:90px;height:100px;flex:none">${treeSVG(s.sp,ok?4:3,!ok,'',s.rare)}</div><div><h3>${s.rare?RARE[s.rare].name+' ':''}${esc(sp.name)}</h3><div class="muted" style="font-weight:800">${ok?'Grown successfully':'Withered'}</div></div></div>
-  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Mode</span><b>${s.mode==='sw'?'Stopwatch':'Timer · '+dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagColor(s.tag)};margin-right:6px"></span>${esc(s.tag)}</b><span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Left the app':'Gave up'}</b>`}</div><div class="btns"><button class="b2" id="sEdit">Edit</button><button class="b1" data-x>Close</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#sEdit').onclick=()=>editSession(id)})}
+  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Mode</span><b>${s.mode==='sw'?'Stopwatch':'Timer · '+dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagColor(s.tag)};margin-right:6px"></span>${esc(s.tag)}</b><span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Used another app':'Gave up'}</b>`}</div><div class="btns"><button class="b2" id="sEdit">Edit</button><button class="b1" data-x>Close</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#sEdit').onclick=()=>editSession(id)})}
 
 // Fix a session after the fact: change its tag, shorten it (forgot to stop), or delete it
 function editSession(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;const ok=s.status==='done',max=Math.max(1,Math.round(s.focusMs/MIN)),tags=[...new Set([s.tag,...S.tags.map(t=>t.n)])];
@@ -413,6 +416,7 @@ function renderSettings(){const st=S.settings;const sel=(k,opts)=>`<select class
   $('#setList').innerHTML=`<div class="gtitle">Profile</div><div class="group"><button class="rowi" id="setName"><span><span class="lbl">Display name</span><span class="sub">${st.name?esc(st.name):'Not set · no account needed'}</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button></div>
   <div class="gtitle">Timer</div><div class="group"><div class="rowi"><span><span class="lbl">Default duration</span><span class="sub">Used when Stillwood opens</span></span><span class="stepper"><button data-step="-5" aria-label="Decrease">−</button><b>${dur(st.defaultMin)}</b><button data-step="5" aria-label="Increase">+</button></span></div>
   ${tog('allowPause','Allow pausing','Show a pause button during sessions')}
+  <div class="rowi"><span><span class="lbl">Screen-free checks</span><span class="sub">How Stillwood knows you left</span></span>${sel('sfMode',[['auto','Automatic'],['ask','Ask me']])}</div>
   <button class="rowi" id="setTags"><span><span class="lbl">Tags</span><span class="sub">${S.tags.map(t=>esc(t.n)).join(', ')}</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button></div>
   <div class="gtitle">Sound and feedback</div><div class="group">${tog('sound','Sound effects','Planting, coins and completion chimes')}
   <div class="rowi"><span><span class="lbl">Ambient sound</span><span class="sub">Plays while you focus</span></span>${sel('ambient',[['off','Off'],['rain','Rain'],['stream','Stream'],['wind','Wind']])}</div>
@@ -448,7 +452,7 @@ const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,''))
 const ghHeaders=tok=>({Authorization:`Bearer ${tok}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
 function ghErr(st){return new Error(st===401?'GitHub rejected the token. It may have expired, so reconnect with a new one.':st===403?'The token can’t write to this repo. Give it Contents: Read and write.':st===404?'Repo not found, or the token can’t see it.':`GitHub error ${st}`)}
 async function ghFile(method,body){const r=await fetch(`https://api.github.com/repos/${SY.repo}/contents/${FILE}`,{method,cache:'no-store',headers:{...ghHeaders(SY.token),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});return r}
-const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0]);
+const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)+(t.free?'f':'')).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0]);
 function mergeData(L,R){
   R=merge(defaults(),R);
   const keepLocal={settings:L.settings,timer:L.timer,lastMin:L.lastMin,mode:L.mode,selected:L.selected,tag:L.tag,showDead:L.showDead,cmp:L.cmp,goal:L.goal,biome:L.biome,freezes:L.freezes,settled:L.settled};
@@ -462,7 +466,7 @@ function mergeData(L,R){
   L.owned=[...new Set([...L.owned,...R.owned.filter(x=>SP[x])])];
   L.decor=[...new Set([...L.decor,...R.decor.filter(x=>DECOR.some(d=>d.id===x))])];
   L.decorShown=[...new Set([...L.decorShown,...R.decorShown.filter(x=>L.decor.includes(x))])];
-  R.tags.forEach(t=>{if(!t||!t.n)return;const l=L.tags.find(x=>x.n===t.n);if(!l)L.tags.push(t);else if((t.at||0)>(l.at||0)){l.col=t.col;l.at=t.at}});
+  R.tags.forEach(t=>{if(!t||!t.n)return;const l=L.tags.find(x=>x.n===t.n);if(!l)L.tags.push(t);else if((t.at||0)>(l.at||0)){l.col=t.col;l.free=t.free;l.at=t.at}});
   L.tags=L.tags.filter(t=>!((L.tagsGone[t.n]||0)>(t.at||0)));if(!L.tags.length)L.tags.push({n:'Focus',c:0,at:Date.now()});if(!L.tags.some(t=>t.n===L.tag))L.tag=fresh&&L.tags.some(t=>t.n===R.tag)?R.tag:L.tags[0].n;
   Object.entries(R.ach||{}).forEach(([k,v])=>{if(!L.ach[k]||v<L.ach[k])L.ach[k]=v});L.frozen=[...new Set([...L.frozen,...(R.frozen||[])])];L.chestDay=Math.max(L.chestDay||0,R.chestDay||0);L.recapSeen=Math.max(L.recapSeen||0,R.recapSeen||0);
   L.freezes=Math.min(FREEZE_MAX,Math.max(0,L.tx.filter(t=>t.l==='Bought a streak freeze').length-L.frozen.length));
@@ -514,9 +518,11 @@ $('#setList').addEventListener('click',async e=>{
 document.addEventListener('visibilitychange',()=>{if(!syncOn())return;if(document.hidden){if(syncT){clearTimeout(syncT);sync()}}else if(Date.now()-(SY.last||0)>120000)scheduleSync(800)});
 window.addEventListener('online',()=>scheduleSync(1000));
 
+/*SCREENFREE*/
 /*ENGAGE*/
 // ================= boot =================
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b&&!b.closest('.tabs'))Snd.ctx&&Snd.play('tap')},{passive:true});
+if(!S.sfAdded){S.sfAdded=true;if(!S.tags.some(t=>t.free||t.n==='Screen-free'))S.tags.push({n:'Screen-free',col:freeColour(),free:true});save(true)}
 applyTheme();
 if(!T())S.lastMin=S.settings.defaultMin;
 go(location.hash.slice(1)||'home',false);

@@ -358,3 +358,8 @@ body.dark #v-forest.b-aurora .levelCard,body.dark #v-forest.b-aurora .pillBtn{co
 /* hidden message bubble must not peek out at the top; the screen area itself never scrolls */
 .toast:not(.on){visibility:hidden;transition:transform .3s,visibility 0s .3s}
 main{overflow:clip}
+
+/* screen-free */
+.noph{display:inline-block;width:16px;height:16px;margin-left:6px;vertical-align:-2px;flex:none}.hb .noph{width:18px;height:18px;margin:0}
+.sfRow{padding:8px 0;border:0}
+.undoLink{min-height:48px;margin-top:10px;font-weight:800;text-decoration:underline;opacity:.9}

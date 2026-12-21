@@ -31,6 +31,7 @@ Once it's installed, Stillwood opens full screen and works offline.
 - Forest levels by total hours, unlocking new scenery: Meadow, Lakeside, Rolling Hills, Mountain Valley, Northern Lights
 - Personal-best alerts, a weekly recap (pops up on Sunday evening or next time you open it), and shareable forest and weekly images
 - Edit any session (tap its tree, then Edit): change its tag, shorten it if you forgot to stop, or delete it
+- Screen-free tags: lock your phone or stay in Stillwood, but using another app for more than 15 seconds withers the tree. Uses Chrome's idle detection to tell a locked phone from another app, and asks you when it can't tell
 - Statistics: period totals and trends, bar charts, tag and tree breakdowns, calendar history, all-time records
 - Tags with colours you choose (16 swatches or any custom colour); new tags pick an unused colour
 - Christmas theme: falling snow, decorated trees, presents, snowy forest and festive colours. Auto mode turns it on through December and off after 6 January (Settings → Appearance)

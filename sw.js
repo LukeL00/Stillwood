@@ -1,5 +1,5 @@
 // Stillwood service worker: offline support. build.sh stamps VERSION from the built page.
-const VERSION = 'stillwood-3f2c9d304a';
+const VERSION = 'stillwood-9665abbe3f';
 const FONTS = 'stillwood-fonts';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
