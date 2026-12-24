@@ -363,3 +363,17 @@ main{overflow:clip}
 .noph{display:inline-block;width:16px;height:16px;margin-left:6px;vertical-align:-2px;flex:none}.hb .noph{width:18px;height:18px;margin:0}
 .sfRow{padding:8px 0;border:0}
 .undoLink{min-height:48px;margin-top:10px;font-weight:800;text-decoration:underline;opacity:.9}
+
+/* daily goals per tag */
+.tgs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-top:10px;padding:0 16px;max-width:100%}.tgs::-webkit-scrollbar{display:none}
+.tg{flex:1 0 104px;max-width:200px;min-height:46px;padding:6px 11px 8px;border-radius:14px;background:rgba(255,255,255,.13);border:2px solid transparent;text-align:left;transition:transform .15s}
+.tg:active{transform:scale(.96)}.tg.on{border-color:rgba(255,255,255,.75)}
+.tgT b{display:block;font-size:13px;font-weight:900;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tgT small{display:block;font-size:12px;font-weight:700;opacity:.9;white-space:nowrap}
+.tgB{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden;margin-top:5px}.tgB i{display:block;height:100%;border-radius:3px}
+.gRow{display:flex;align-items:center;gap:10px;min-height:56px;border-bottom:1px solid var(--line)}.gDot{width:14px;height:14px;border-radius:50%;flex:none}
+.gName{flex:1}.gName b{display:block;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gName small{display:block;font-size:12px;font-weight:700;color:var(--ink2)}
+.stepper button:disabled{opacity:.35}.gRow .stepper button{background:var(--card2)}
+.gsRow{display:grid;grid-template-columns:minmax(0,1fr) repeat(7,26px);gap:6px;align-items:center;min-height:46px}.gsH{min-height:20px;font-size:12px;font-weight:800;color:var(--ink2);text-align:center}
+.gsD{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:900;color:#1d2a22;background:linear-gradient(to top,var(--c) var(--p),var(--line) var(--p))}.gsD.none{background:none;border:2px dashed var(--line)}
+#v-home .stage{min-height:124px}
+@media(max-height:760px){#v-home:has(.tg):has(.hb) .swapHint{display:none}#v-home:has(.tg):has(.hb) .modeSeg,#v-home:has(.tg):has(.hb) .presets{margin-top:8px}}

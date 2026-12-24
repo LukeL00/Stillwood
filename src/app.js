@@ -145,7 +145,7 @@ function renderTagPill(){$('#tagName').innerHTML=esc(S.tag)+(tagFree(S.tag)?NOPH
 $('#tagPill').onclick=()=>tagSheet();
 function tagSheet(){const draw=el=>{el.querySelector('.tagList').innerHTML=S.tags.map(t=>`<button class="tagBtn ${t.n===S.tag?'on':''}" data-t="${esc(t.n)}"><i style="background:${tcol(t)}"></i>${esc(t.n)}${t.free?NOPHONE:''}</button>`).join('')};
   openSheet(`<h3>What are you focusing on?</h3><p class="muted small">Tags group your sessions in Statistics.</p><div class="tagList"></div><div class="btns"><button class="b2" id="mTags">Manage tags</button><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
-  el.querySelector('.tagList').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;S.tag=b.dataset.t;save();renderTagPill();renderBanner();draw(el);buzz(6)};el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#mTags').onclick=manageTags})}
+  el.querySelector('.tagList').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;S.tag=b.dataset.t;save();renderTagPill();renderTagGoals();renderBanner();draw(el);buzz(6)};el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#mTags').onclick=manageTags})}
 function swatches(sel,key){return `<div class="swatches">${PALETTE.map(c=>`<button class="swc ${c===sel?'on':''}" style="background:${c}" data-pick="${key}" data-c="${c}" aria-label="Colour ${c}"></button>`).join('')}<label class="swc custom ${PALETTE.includes(sel)?'':'on'}" aria-label="Custom colour" style="${PALETTE.includes(sel)?'':`--cc:${sel}`}"><input type="color" value="${sel}" data-pick="${key}"></label></div>`}
 function manageTags(){let open=null,newCol=freeColour();
   const draw=el=>{el.querySelector('#tl').innerHTML=S.tags.map((t,i)=>`<li class="tagRow"><button class="colDot" style="background:${tcol(t)}" data-open="${i}" aria-label="Change colour of ${esc(t.n)}"></button><span class="tagName">${esc(t.n)}${t.free?NOPHONE:''}</span>${S.tags.length>1?`<button class="b2 rm" data-del="${i}">Remove</button>`:''}</li>${open===i?`<li class="pickRow">${swatches(tcol(t),i)}<button class="rowi sfRow" data-free="${i}"><span><span class="lbl">Screen-free</span><span class="sub">Using another app withers the tree. Locking your phone is fine</span></span>${sw(t.free)}</button></li>`:''}`).join('');
@@ -299,7 +299,7 @@ function renderStats(){document.querySelectorAll('#sSeg button').forEach(b=>b.cl
   const by=(key,lab,col)=>{const mp={};ok.forEach(s=>mp[s[key]]=(mp[s[key]]||0)+s.focusMs/MIN);const e=Object.entries(mp).sort((a,b)=>b[1]-a[1]);if(!e.length)return '<div class="empty">No completed sessions in this period.</div>';const mx=e[0][1];
     return e.map(([k,v])=>`<div class="hbar"><span class="lab">${esc(lab(k))}</span><div class="tr"><div style="width:${v/mx*100}%;background:${col(k)}"></div></div><span class="v">${dur(v)}</span></div>`).join('')};
   $('#sTags').innerHTML=by('tag',k=>k,k=>tagColor(k));$('#sTrees').innerHTML=by('sp',k=>(SP[k]||SP.oak).name,k=>(SP[k]||SP.oak).leaf2);
-  renderCal();renderCompare();
+  renderCal();renderCompare();renderGoalStats();
   const all=S.sessions,okA=done(),tot=okA.reduce((a,s)=>a+s.focusMs,0)/MIN;const days={};okA.forEach(s=>{const d=sod(s.start);days[d]=(days[d]||0)+s.focusMs/MIN});
   const best=Object.entries(days).sort((a,b)=>b[1]-a[1])[0];let streak=0,d=sod(Date.now());if(!days[d])d=addDays(d,-1);while(days[d]){streak++;d=addDays(d,-1)}
   $('#sAll').innerHTML=[[dur(tot),'Total focus time'],[all.length,'Total sessions'],[okA.length,'Successful · trees planted'],[all.length-okA.length,'Failed sessions'],[streak+' day'+(streak===1?'':'s'),'In a row with any focus'],[best?dur(best[1]):'–',best?'Best day · '+fmtD(+best[0],{day:'numeric',month:'short'}):'Best day'],[okA.length?dur(tot/okA.length):'–','Average session'],[S.tx.filter(t=>t.a>0).reduce((a,t)=>a+t.a,0),'Coins earned all time']].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('')}
@@ -452,7 +452,7 @@ const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,''))
 const ghHeaders=tok=>({Authorization:`Bearer ${tok}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
 function ghErr(st){return new Error(st===401?'GitHub rejected the token. It may have expired, so reconnect with a new one.':st===403?'The token can’t write to this repo. Give it Contents: Read and write.':st===404?'Repo not found, or the token can’t see it.':`GitHub error ${st}`)}
 async function ghFile(method,body){const r=await fetch(`https://api.github.com/repos/${SY.repo}/contents/${FILE}`,{method,cache:'no-store',headers:{...ghHeaders(SY.token),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});return r}
-const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)+(t.free?'f':'')).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0]);
+const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)+(t.free?'f':'')+JSON.stringify(t.gh||[])).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0]);
 function mergeData(L,R){
   R=merge(defaults(),R);
   const keepLocal={settings:L.settings,timer:L.timer,lastMin:L.lastMin,mode:L.mode,selected:L.selected,tag:L.tag,showDead:L.showDead,cmp:L.cmp,goal:L.goal,biome:L.biome,freezes:L.freezes,settled:L.settled};
@@ -466,7 +466,7 @@ function mergeData(L,R){
   L.owned=[...new Set([...L.owned,...R.owned.filter(x=>SP[x])])];
   L.decor=[...new Set([...L.decor,...R.decor.filter(x=>DECOR.some(d=>d.id===x))])];
   L.decorShown=[...new Set([...L.decorShown,...R.decorShown.filter(x=>L.decor.includes(x))])];
-  R.tags.forEach(t=>{if(!t||!t.n)return;const l=L.tags.find(x=>x.n===t.n);if(!l)L.tags.push(t);else if((t.at||0)>(l.at||0)){l.col=t.col;l.free=t.free;l.at=t.at}});
+  R.tags.forEach(t=>{if(!t||!t.n)return;const l=L.tags.find(x=>x.n===t.n);if(!l)L.tags.push(t);else if((t.at||0)>(l.at||0)){l.col=t.col;l.free=t.free;l.gh=t.gh;l.at=t.at}});
   L.tags=L.tags.filter(t=>!((L.tagsGone[t.n]||0)>(t.at||0)));if(!L.tags.length)L.tags.push({n:'Focus',c:0,at:Date.now()});if(!L.tags.some(t=>t.n===L.tag))L.tag=fresh&&L.tags.some(t=>t.n===R.tag)?R.tag:L.tags[0].n;
   Object.entries(R.ach||{}).forEach(([k,v])=>{if(!L.ach[k]||v<L.ach[k])L.ach[k]=v});L.frozen=[...new Set([...L.frozen,...(R.frozen||[])])];L.chestDay=Math.max(L.chestDay||0,R.chestDay||0);L.recapSeen=Math.max(L.recapSeen||0,R.recapSeen||0);
   L.freezes=Math.min(FREEZE_MAX,Math.max(0,L.tx.filter(t=>t.l==='Bought a streak freeze').length-L.frozen.length));
@@ -520,6 +520,7 @@ window.addEventListener('online',()=>scheduleSync(1000));
 
 /*SCREENFREE*/
 /*ENGAGE*/
+/*TAGGOALS*/
 // ================= boot =================
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b&&!b.closest('.tabs'))Snd.ctx&&Snd.play('tap')},{passive:true});
 if(!S.sfAdded){S.sfAdded=true;if(!S.tags.some(t=>t.free||t.n==='Screen-free'))S.tags.push({n:'Screen-free',col:freeColour(),free:true});save(true)}

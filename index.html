@@ -382,6 +382,20 @@ main{overflow:clip}
 .sfRow{padding:8px 0;border:0}
 .undoLink{min-height:48px;margin-top:10px;font-weight:800;text-decoration:underline;opacity:.9}
 
+/* daily goals per tag */
+.tgs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-top:10px;padding:0 16px;max-width:100%}.tgs::-webkit-scrollbar{display:none}
+.tg{flex:1 0 104px;max-width:200px;min-height:46px;padding:6px 11px 8px;border-radius:14px;background:rgba(255,255,255,.13);border:2px solid transparent;text-align:left;transition:transform .15s}
+.tg:active{transform:scale(.96)}.tg.on{border-color:rgba(255,255,255,.75)}
+.tgT b{display:block;font-size:13px;font-weight:900;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tgT small{display:block;font-size:12px;font-weight:700;opacity:.9;white-space:nowrap}
+.tgB{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden;margin-top:5px}.tgB i{display:block;height:100%;border-radius:3px}
+.gRow{display:flex;align-items:center;gap:10px;min-height:56px;border-bottom:1px solid var(--line)}.gDot{width:14px;height:14px;border-radius:50%;flex:none}
+.gName{flex:1}.gName b{display:block;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gName small{display:block;font-size:12px;font-weight:700;color:var(--ink2)}
+.stepper button:disabled{opacity:.35}.gRow .stepper button{background:var(--card2)}
+.gsRow{display:grid;grid-template-columns:minmax(0,1fr) repeat(7,26px);gap:6px;align-items:center;min-height:46px}.gsH{min-height:20px;font-size:12px;font-weight:800;color:var(--ink2);text-align:center}
+.gsD{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:900;color:#1d2a22;background:linear-gradient(to top,var(--c) var(--p),var(--line) var(--p))}.gsD.none{background:none;border:2px dashed var(--line)}
+#v-home .stage{min-height:124px}
+@media(max-height:760px){#v-home:has(.tg):has(.hb) .swapHint{display:none}#v-home:has(.tg):has(.hb) .modeSeg,#v-home:has(.tg):has(.hb) .presets{margin-top:8px}}
+
 </style>
 </head>
 <body>
@@ -394,6 +408,7 @@ main{overflow:clip}
       <button class="pill" id="coinPill" aria-label="Coin balance and history"><span id="coinIcon"></span><span id="coinVal">0</span></button>
     </div>
     <div class="homeHead" id="homeHead"></div>
+    <div id="tagGoals" class="tgs" style="display:none"></div>
     <div id="homeBanner" class="hbanner"></div>
     <div class="stage" id="homeStage">
       <svg class="ringsvg" id="ring" viewBox="0 0 300 300"></svg>
@@ -428,6 +443,8 @@ main{overflow:clip}
     <div class="grid2" id="sKpi"></div>
     <h2>Focus time</h2>
     <div class="card"><div class="fig" id="sChart"></div><p class="hint">Tap a bar to see the exact time</p></div>
+    <div class="h2row"><h2>Tag goals</h2><button class="pillBtn" id="goalEdit">Set goals</button></div>
+    <div class="card" id="goalStats"></div>
     <div class="h2row"><h2>Compare</h2><button class="pillBtn" id="recapBtn">Weekly recap</button></div>
     <div class="card" id="cmp"></div>
     <h2>By tag</h2>
@@ -727,7 +744,7 @@ function renderTagPill(){$('#tagName').innerHTML=esc(S.tag)+(tagFree(S.tag)?NOPH
 $('#tagPill').onclick=()=>tagSheet();
 function tagSheet(){const draw=el=>{el.querySelector('.tagList').innerHTML=S.tags.map(t=>`<button class="tagBtn ${t.n===S.tag?'on':''}" data-t="${esc(t.n)}"><i style="background:${tcol(t)}"></i>${esc(t.n)}${t.free?NOPHONE:''}</button>`).join('')};
   openSheet(`<h3>What are you focusing on?</h3><p class="muted small">Tags group your sessions in Statistics.</p><div class="tagList"></div><div class="btns"><button class="b2" id="mTags">Manage tags</button><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
-  el.querySelector('.tagList').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;S.tag=b.dataset.t;save();renderTagPill();renderBanner();draw(el);buzz(6)};el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#mTags').onclick=manageTags})}
+  el.querySelector('.tagList').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;S.tag=b.dataset.t;save();renderTagPill();renderTagGoals();renderBanner();draw(el);buzz(6)};el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#mTags').onclick=manageTags})}
 function swatches(sel,key){return `<div class="swatches">${PALETTE.map(c=>`<button class="swc ${c===sel?'on':''}" style="background:${c}" data-pick="${key}" data-c="${c}" aria-label="Colour ${c}"></button>`).join('')}<label class="swc custom ${PALETTE.includes(sel)?'':'on'}" aria-label="Custom colour" style="${PALETTE.includes(sel)?'':`--cc:${sel}`}"><input type="color" value="${sel}" data-pick="${key}"></label></div>`}
 function manageTags(){let open=null,newCol=freeColour();
   const draw=el=>{el.querySelector('#tl').innerHTML=S.tags.map((t,i)=>`<li class="tagRow"><button class="colDot" style="background:${tcol(t)}" data-open="${i}" aria-label="Change colour of ${esc(t.n)}"></button><span class="tagName">${esc(t.n)}${t.free?NOPHONE:''}</span>${S.tags.length>1?`<button class="b2 rm" data-del="${i}">Remove</button>`:''}</li>${open===i?`<li class="pickRow">${swatches(tcol(t),i)}<button class="rowi sfRow" data-free="${i}"><span><span class="lbl">Screen-free</span><span class="sub">Using another app withers the tree. Locking your phone is fine</span></span>${sw(t.free)}</button></li>`:''}`).join('');
@@ -881,7 +898,7 @@ function renderStats(){document.querySelectorAll('#sSeg button').forEach(b=>b.cl
   const by=(key,lab,col)=>{const mp={};ok.forEach(s=>mp[s[key]]=(mp[s[key]]||0)+s.focusMs/MIN);const e=Object.entries(mp).sort((a,b)=>b[1]-a[1]);if(!e.length)return '<div class="empty">No completed sessions in this period.</div>';const mx=e[0][1];
     return e.map(([k,v])=>`<div class="hbar"><span class="lab">${esc(lab(k))}</span><div class="tr"><div style="width:${v/mx*100}%;background:${col(k)}"></div></div><span class="v">${dur(v)}</span></div>`).join('')};
   $('#sTags').innerHTML=by('tag',k=>k,k=>tagColor(k));$('#sTrees').innerHTML=by('sp',k=>(SP[k]||SP.oak).name,k=>(SP[k]||SP.oak).leaf2);
-  renderCal();renderCompare();
+  renderCal();renderCompare();renderGoalStats();
   const all=S.sessions,okA=done(),tot=okA.reduce((a,s)=>a+s.focusMs,0)/MIN;const days={};okA.forEach(s=>{const d=sod(s.start);days[d]=(days[d]||0)+s.focusMs/MIN});
   const best=Object.entries(days).sort((a,b)=>b[1]-a[1])[0];let streak=0,d=sod(Date.now());if(!days[d])d=addDays(d,-1);while(days[d]){streak++;d=addDays(d,-1)}
   $('#sAll').innerHTML=[[dur(tot),'Total focus time'],[all.length,'Total sessions'],[okA.length,'Successful · trees planted'],[all.length-okA.length,'Failed sessions'],[streak+' day'+(streak===1?'':'s'),'In a row with any focus'],[best?dur(best[1]):'–',best?'Best day · '+fmtD(+best[0],{day:'numeric',month:'short'}):'Best day'],[okA.length?dur(tot/okA.length):'–','Average session'],[S.tx.filter(t=>t.a>0).reduce((a,t)=>a+t.a,0),'Coins earned all time']].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('')}
@@ -1034,7 +1051,7 @@ const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,''))
 const ghHeaders=tok=>({Authorization:`Bearer ${tok}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
 function ghErr(st){return new Error(st===401?'GitHub rejected the token. It may have expired, so reconnect with a new one.':st===403?'The token can’t write to this repo. Give it Contents: Read and write.':st===404?'Repo not found, or the token can’t see it.':`GitHub error ${st}`)}
 async function ghFile(method,body){const r=await fetch(`https://api.github.com/repos/${SY.repo}/contents/${FILE}`,{method,cache:'no-store',headers:{...ghHeaders(SY.token),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});return r}
-const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)+(t.free?'f':'')).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0]);
+const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)+(t.free?'f':'')+JSON.stringify(t.gh||[])).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0]);
 function mergeData(L,R){
   R=merge(defaults(),R);
   const keepLocal={settings:L.settings,timer:L.timer,lastMin:L.lastMin,mode:L.mode,selected:L.selected,tag:L.tag,showDead:L.showDead,cmp:L.cmp,goal:L.goal,biome:L.biome,freezes:L.freezes,settled:L.settled};
@@ -1048,7 +1065,7 @@ function mergeData(L,R){
   L.owned=[...new Set([...L.owned,...R.owned.filter(x=>SP[x])])];
   L.decor=[...new Set([...L.decor,...R.decor.filter(x=>DECOR.some(d=>d.id===x))])];
   L.decorShown=[...new Set([...L.decorShown,...R.decorShown.filter(x=>L.decor.includes(x))])];
-  R.tags.forEach(t=>{if(!t||!t.n)return;const l=L.tags.find(x=>x.n===t.n);if(!l)L.tags.push(t);else if((t.at||0)>(l.at||0)){l.col=t.col;l.free=t.free;l.at=t.at}});
+  R.tags.forEach(t=>{if(!t||!t.n)return;const l=L.tags.find(x=>x.n===t.n);if(!l)L.tags.push(t);else if((t.at||0)>(l.at||0)){l.col=t.col;l.free=t.free;l.gh=t.gh;l.at=t.at}});
   L.tags=L.tags.filter(t=>!((L.tagsGone[t.n]||0)>(t.at||0)));if(!L.tags.length)L.tags.push({n:'Focus',c:0,at:Date.now()});if(!L.tags.some(t=>t.n===L.tag))L.tag=fresh&&L.tags.some(t=>t.n===R.tag)?R.tag:L.tags[0].n;
   Object.entries(R.ach||{}).forEach(([k,v])=>{if(!L.ach[k]||v<L.ach[k])L.ach[k]=v});L.frozen=[...new Set([...L.frozen,...(R.frozen||[])])];L.chestDay=Math.max(L.chestDay||0,R.chestDay||0);L.recapSeen=Math.max(L.recapSeen||0,R.recapSeen||0);
   L.freezes=Math.min(FREEZE_MAX,Math.max(0,L.tx.filter(t=>t.l==='Bought a streak freeze').length-L.frozen.length));
@@ -1152,25 +1169,26 @@ function settleStreak(){const today=sod(Date.now()),y=addDays(today,-1),m=dayTot
 function goalRing(frac){const r=15,C=2*Math.PI*r;return `<svg viewBox="0 0 36 36" class="gRing"><circle cx="18" cy="18" r="${r}" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="5"/><circle cx="18" cy="18" r="${r}" fill="none" stroke="${frac>=1?'#ffd166':'#fff'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-Math.min(1,frac))}" transform="rotate(-90 18 18)"/>${frac>=1?'<path d="M12 18.5l4 4 8-8" stroke="#ffd166" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>':''}</svg>`}
 function renderGoalStrip(){const si=streakInfo(),g=S.goal.min,tg=goalTag(),f=si.todayMin/g;
   $('#homeHead').innerHTML=`<button class="goalBtn" id="goalBtn" aria-label="Daily goal">${goalRing(f)}<span><b>${si.metToday?'Goal reached':`${dur(si.todayMin)} of ${dur(g)}`}</b><small>${si.metToday?`${dur(si.todayMin)} today`:'Daily goal'}${tg!=='all'?' · '+esc(tg):''}</small></span></button><button class="streakBtn ${si.cur?'':'cold'}" id="streakBtn" aria-label="Streak">${FLAME}<b>${si.cur}</b></button>`;
-  renderBanner(si)}
+  renderTagGoals();  renderBanner(si)}
 function comboLeft(){const last=done().slice(-1)[0];if(!last||last.focusMs<10*MIN)return 0;const r=last.end+COMBO_MS-Date.now();return r>0?r:0}
 function renderBanner(si){const el=$('#homeBanner');if(!el)return;si=si||streakInfo();const now=new Date(),cl=comboLeft();let h='';
   if(cl)h=`<div class="hb combo"><span><b>1.5× coins</b> if you start in the next ${clock(cl)}</span></div>`;
   else if(tagFree(S.tag))h=`<div class="hb">${NOPHONE}<span>Screen-free: other apps wither your tree</span></div>`;
   else if(si.cur>0&&!si.metToday&&now.getHours()>=17)h=`<div class="hb risk">${FLAME}<span><b>${dur(Math.max(1,S.goal.min-si.todayMin))}</b> to go to keep your ${si.cur}-day streak</span></div>`;
-  else if(S.chestDay!==sod(Date.now()))h=`<div class="hb chest">${CHEST_SVG}<span>Focus for 10 minutes to open today’s chest</span></div>`;
+  else if(S.chestDay!==sod(Date.now())&&!goalTags().length)h=`<div class="hb chest">${CHEST_SVG}<span>Focus for 10 minutes to open today’s chest</span></div>`;
   if(el._last!==h){el._last=h;el.innerHTML=h}}
 const CHEST_SVG='<svg viewBox="0 0 24 24" class="chestI" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2" fill="#b7793e"/><path d="M3 11a9 5 0 0 1 18 0v1H3z" fill="#d08c4a"/><rect x="3" y="12" width="18" height="2" fill="#f2c94c"/><rect x="10.5" y="11" width="3" height="5" rx="1" fill="#f2c94c"/></svg>';
 let bn=0;setInterval(()=>{if(cur==='home'&&!T()&&!document.hidden&&(comboLeft()||$('.hb.combo')||++bn%30===0))renderBanner()},1000);
 function goalSheet(){const tags=[...new Set([...S.tags.map(t=>t.n),...done().map(s=>s.tag)])];const draw=el=>{const si=streakInfo();
-  el.querySelector('#gBody').innerHTML=`<div class="rowi" style="padding:0"><span class="lbl">Daily goal</span><span class="stepper"><button data-gs="-15" aria-label="Less">−</button><b>${dur(S.goal.min)}</b><button data-gs="15" aria-label="More">+</button></span></div>
+  el.querySelector('#gBody').innerHTML=`<div class="rowi" style="padding:0"><span class="lbl">Overall goal<span class="sub">Builds your streak</span></span><span class="stepper"><button data-gs="-15" aria-label="Less">−</button><b>${dur(S.goal.min)}</b><button data-gs="15" aria-label="More">+</button></span></div>
    <div class="rowi" style="padding:0"><span class="lbl">Counts</span><select class="sel" id="gTag"><option value="all">All tags</option>${tags.map(t=>`<option value="${esc(t)}" ${t===goalTag()?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
    <div class="grid3" style="margin-top:12px"><div class="kpi sm"><b>${si.cur}</b><span>Current streak</span></div><div class="kpi sm"><b>${si.best}</b><span>Best streak</span></div><div class="kpi sm"><b>${S.freezes}/${FREEZE_MAX}</b><span>Freezes</span></div></div>
-   <p class="muted small">Hit your goal on consecutive days to build a streak. A streak freeze covers one missed day automatically.</p>`};
-  openSheet(`<h3>Daily goal</h3><div id="gBody"></div><div class="btns"><button class="b2" id="gShop">Get freezes</button><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
-   el.addEventListener('click',e=>{const b=e.target.closest('[data-gs]');if(b){S.goal.min=Math.min(600,Math.max(15,S.goal.min+ +b.dataset.gs));save();buzz(5);draw(el)}});
+   <p class="muted small">Hit your goal on consecutive days to build a streak. A streak freeze covers one missed day automatically.</p>
+   <h2 style="margin:18px 0 2px">Goals for each tag</h2><p class="muted small">Set a daily goal for anything you want to keep up with. These don’t affect your streak.</p>${tagGoalRows()}`};
+  openSheet(`<h3>Daily goals</h3><div id="gBody"></div><div class="btns"><button class="b2" id="gShop">Get freezes</button><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
+   el.addEventListener('click',e=>{const tb=e.target.closest('[data-tgs]');if(tb){const t=S.tags[+tb.dataset.i];setTagGoal(t,goalNow(t)+ +tb.dataset.tgs);buzz(5);draw(el);return}const b=e.target.closest('[data-gs]');if(b){S.goal.min=Math.min(600,Math.max(15,S.goal.min+ +b.dataset.gs));save();buzz(5);draw(el)}});
    el.addEventListener('change',e=>{if(e.target.id==='gTag'){S.goal.tag=e.target.value;save();draw(el)}});
-   el.querySelector('#gShop').onclick=()=>{closeSheet();shopTab='boost';go('shop')};el.querySelector('[data-x]').onclick=()=>{closeSheet();renderHome()}},()=>renderHome())}
+   el.querySelector('#gShop').onclick=()=>{closeSheet();shopTab='boost';go('shop')};el.querySelector('[data-x]').onclick=closeSheet},()=>RENDER[cur]())}
 $('#homeHead').addEventListener('click',e=>{if(e.target.closest('#goalBtn')||e.target.closest('#streakBtn')){buzz(6);goalSheet()}});
 
 // ---- rewards on completion ----
@@ -1193,11 +1211,12 @@ function sessionRewards(s,ctx){const ex=[];let bonus=0;const min=s.focusMs/MIN;
   const wm=weekTotals(),wk=sow(Date.now()),wT=wm[wk]||0,wOther=Math.max(0,...Object.entries(wm).filter(([k])=>+k!==wk).map(([,v])=>v));
   if(wOther>0&&wT>wOther&&wT-min<=wOther)ex.push({c:'pb',t:`New best week: ${dur(wT)}`});
   if(ctx.longestBefore>0&&s.focusMs>ctx.longestBefore)ex.push({c:'pb',t:`Longest session yet: ${dur(min)}`});
+  const gt=S.tags.find(t=>t.n===s.tag),gm=gt?goalNow(gt):0;if(gm&&(ctx.tagMin[s.tag]||0)<gm&&todayMin(s.tag)>=gm)ex.push({c:'goal',t:`${s.tag} goal done for today`});
   const si=streakInfo();if(si.metToday&&!ctx.metBefore)ex.push({c:'goal',t:`Daily goal reached · ${si.cur}-day streak`});
   const lv=levelFor(totalHours());if(lv>ctx.levelBefore)ex.push({c:'gold',t:`Forest level ${lv+1}: ${LEVELS[lv].n} unlocked!`});
   const got=checkAch(true);got.forEach(a=>{bonus+=a.r;ex.push({c:'ach',t:`Award: ${a.n} +${a.r}`})});
   save();return {ex,bonus}}
-function preCtx(){return {longestBefore:Math.max(0,...done().map(s=>s.focusMs)),metBefore:streakInfo().metToday,levelBefore:levelFor(totalHours())}}
+function preCtx(){return {longestBefore:Math.max(0,...done().map(s=>s.focusMs)),metBefore:streakInfo().metToday,tagMin:Object.fromEntries(goalTags().map(t=>[t.n,todayMin(t.n)])),levelBefore:levelFor(totalHours())}}
 
 // ---- achievements ----
 function achStats(){const ok=done(),dm=dayTotals('all'),wm=weekTotals(),cd={};ok.forEach(s=>{if(s.combo){const d=sod(s.start);cd[d]=(cd[d]||0)+1}});
@@ -1303,6 +1322,23 @@ function freezeSheet(){const draw=el=>{const full=S.freezes>=FREEZE_MAX,need=FRE
   el.querySelector('#fzAct').innerHTML=`<button class="b1" id="fzBuy" ${full||need>0?'disabled':''}>${full?'You have the maximum (2)':need>0?`Need ${need} more coins`:`Buy for ${FREEZE_PRICE} coins`}</button>`;
   el.querySelector('#fzHave').textContent=`You have ${S.freezes} of ${FREEZE_MAX}`;const b=el.querySelector('#fzBuy');b.onclick=()=>{if(buy(FREEZE_PRICE,'Bought a streak freeze',()=>{S.freezes++})){toast('Streak freeze ready');draw(el);renderShop()}}};
   openSheet(`<h3>Streak freeze</h3><div style="height:140px;display:flex;justify-content:center"><div style="width:120px">${FREEZE_SVG}</div></div><p class="muted">If you miss your daily goal, a freeze is used automatically and your streak carries on. You can hold up to ${FREEZE_MAX}.</p><p style="font-weight:800" id="fzHave"></p><div class="btns" id="fzAct"></div>`,draw)}
+
+// ================= daily goals per tag =================
+// t.gh = [[dayStart, minutes], ...]: each change is dated, so past days keep the goal they had at the time.
+const goalOn=(t,day)=>{let g=0;(t.gh||[]).forEach(([d,m])=>{if(d<=day)g=m});return g};
+const goalNow=t=>goalOn(t,sod(Date.now()));
+const goalTags=()=>S.tags.filter(t=>goalNow(t)>0);
+function setTagGoal(t,m){const d=sod(Date.now());m=Math.min(600,Math.max(0,m));t.gh=(t.gh||[]).filter(e=>e[0]<d);if(m!==goalOn(t,d))t.gh.push([d,m]);t.at=Date.now();save()}
+const todayMin=n=>dayTotals(n)[sod(Date.now())]||0;
+const goalText=(v,g)=>v>=g?`${dur(v)} done`:`${dur(Math.floor(v))} of ${dur(g)}`;
+function renderTagGoals(){const el=$('#tagGoals');const gs=goalTags();el.style.display=gs.length?'':'none';
+  el.innerHTML=gs.map(t=>{const g=goalNow(t),v=todayMin(t.n),ok=v>=g;return `<button class="tg ${t.n===S.tag?'on':''} ${ok?'ok':''}" data-tg="${esc(t.n)}" aria-label="${esc(t.n)}: ${goalText(v,g)}"><span class="tgT"><b>${esc(t.n)}</b><small>${ok?'✓ ':''}${goalText(v,g)}</small></span><span class="tgB"><i style="width:${Math.min(100,v/g*100)}%;background:${tcol(t)}"></i></span></button>`}).join('')}
+$('#tagGoals').addEventListener('click',e=>{const b=e.target.closest('[data-tg]');if(!b)return;S.tag=b.dataset.tg;save();buzz(6);renderTagPill();renderTagGoals();renderBanner()});
+function tagGoalRows(){return S.tags.map((t,i)=>{const g=goalNow(t),v=todayMin(t.n);return `<div class="gRow"><i class="gDot" style="background:${tcol(t)}"></i><span class="gName"><b>${esc(t.n)}</b><small>${g?goalText(v,g)+' today':'No goal'}</small></span><span class="stepper"><button data-tgs="-15" data-i="${i}" aria-label="Lower ${esc(t.n)} goal" ${g?'':'disabled'}>−</button><b>${g?dur(g):'Off'}</b><button data-tgs="15" data-i="${i}" aria-label="Raise ${esc(t.n)} goal">+</button></span></div>`}).join('')}
+function renderGoalStats(){const el=$('#goalStats'),today=sod(Date.now()),days=[];for(let i=6;i>=0;i--)days.push(addDays(today,-i));const gs=S.tags.filter(t=>days.some(d=>goalOn(t,d)>0));
+  el.innerHTML=!gs.length?`<div class="empty" style="padding:8px 0">Set a daily goal for a tag to track it here.</div>`:`<div class="gsRow gsH"><span></span>${days.map(d=>`<span>${fmtD(d,{weekday:'narrow'})}</span>`).join('')}</div>`+gs.map(t=>{const m=dayTotals(t.n),hit=days.filter(d=>goalOn(t,d)>0&&(m[d]||0)>=goalOn(t,d)).length,n=days.filter(d=>goalOn(t,d)>0).length;
+    return `<div class="gsRow"><span class="gName"><b>${esc(t.n)}</b><small>${hit} of ${n} day${n===1?'':'s'}</small></span>${days.map(d=>{const g=goalOn(t,d),v=m[d]||0,f=g?Math.min(1,v/g):0,c=tcol(t);return `<span class="gsD ${g?f>=1?'full':'':'none'}" style="--c:${c};--p:${Math.round(f*100)}%" role="img" aria-label="${fmtD(d,{weekday:'long'})}: ${g?`${dur(v)} of ${dur(g)}`:'no goal'}">${f>=1?'✓':''}</span>`}).join('')}</div>`}).join('')}
+$('#goalEdit').onclick=()=>{buzz(6);goalSheet()};
 
 // ================= boot =================
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b&&!b.closest('.tabs'))Snd.ctx&&Snd.play('tap')},{passive:true});
