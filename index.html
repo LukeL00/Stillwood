@@ -368,6 +368,7 @@ body.xmas #modeSeg button.on,body.xmas .chip.on,body.xmas .bigbtn,body.xmas .sol
 /* sheets */
 .grabZone{padding:10px 0 12px;margin:-10px 0 0;touch-action:none;cursor:grab}.grabZone .grab{margin:0 auto}
 .fl{display:block;font-weight:800;font-size:14px;margin-top:12px}.fl .field{margin-top:6px;font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .field{min-width:0;-webkit-appearance:none;appearance:none}
 .delLink{display:block;width:100%;min-height:48px;margin-top:8px;color:var(--danger);font-weight:800}
 /* long reward lists scroll instead of running off the screen */
 .result{overflow-y:auto;justify-content:flex-start}.result>:first-child{margin-top:auto}.result>:last-child{margin-bottom:auto}.result>*{flex:none}
@@ -431,7 +432,7 @@ main{overflow:clip}
   </section>
 
   <section class="view" id="v-forest" aria-label="Forest"><div class="pad">
-    <h1>My forest</h1>
+    <div class="h2row"><h1>My forest</h1><button class="pillBtn" id="addBtn">Add session</button></div>
     <div class="fBtns"><button class="pillBtn" id="albumBtn">Album</button><button class="pillBtn" id="awardsBtn">Awards</button><button class="pillBtn" id="shareBtn">Share</button></div>
     <button class="levelCard" id="levelCard" aria-label="Forest level and scenery"></button>
     <div class="seg" id="fSeg"></div>
@@ -615,7 +616,7 @@ const freeColour=()=>PALETTE.find(c=>!S.tags.some(t=>tcol(t).toLowerCase()===c))
 const XQUOTES=['Cosy focus, warm results.','Quiet as fresh snow.','One more session, then cocoa.','Small lights make a bright tree.','Wrap up this task like a gift.'];
 const QUOTES=['Stay with it. Your tree is listening.','Small roots, steady growth.','Phone down, mind up.','One task. One tree.','The quiet work is the real work.','Breathe, then keep going.','Every minute is a new ring in the trunk.','Let the noise settle like leaves.'];
 const defaults=()=>({v:1,coins:0,owned:['oak'],decor:[],decorShown:[],selected:'oak',sessions:[],tx:[],timer:null,
-  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4},{n:'Screen-free',c:6,free:true}],tag:'Focus',tag2:'',lastMin:25,mode:'timer',resetAt:0,sfAdded:false,gone:{},tagsGone:{},goal:{min:120,tag:null},freezes:0,frozen:[],settled:0,chestDay:0,ach:{},biome:'auto',recapSeen:0,cmp:{unit:'week',tag:null},showDead:false,
+  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4},{n:'Screen-free',c:6,free:true}],tag:'Focus',tag2:'',lastMin:25,mode:'timer',resetAt:0,sfAdded:false,gone:{},tagsGone:{},goal:{min:120,tag:null,h:[],at:0},freezes:0,frozen:[],settled:0,chestDay:0,ach:{},biome:'auto',recapSeen:0,cmp:{unit:'week',tag:null},showDead:false,
   settings:{sfMode:'auto',festive:'auto',defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,name:''}});
 let S, memOnly=false;
 function merge(d,o){if(!o||typeof o!=='object')return d;for(const k in d){if(o[k]===undefined)o[k]=d[k];else if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))o[k]=merge(d[k],o[k])}return o}
@@ -870,7 +871,29 @@ $('#land').onclick=e=>{const g=e.target.closest('[data-id]');if(g){buzz(6);sessi
 $('#fDead').addEventListener('click',e=>{const g=e.target.closest('.deadRow [data-id]');if(g)sessionSheet(g.dataset.id)});
 function sessionSheet(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;const sp=SP[s.sp],ok=s.status==='done';
   openSheet(`<div style="display:flex;gap:14px;align-items:center"><div style="width:90px;height:100px;flex:none">${treeSVG(s.sp,ok?4:3,!ok,'',s.rare)}</div><div><h3>${s.rare?RARE[s.rare].name+' ':''}${esc(sp.name)}</h3><div class="muted" style="font-weight:800">${ok?'Grown successfully':'Withered'}</div></div></div>
-  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Mode</span><b>${s.mode==='sw'?'Stopwatch':'Timer · '+dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagFill(s)};margin-right:6px"></span>${esc(tagNames(s))}</b><span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Used another app':'Gave up'}</b>`}</div><div class="btns"><button class="b2" id="sEdit">Edit</button><button class="b1" data-x>Close</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#sEdit').onclick=()=>editSession(id)})}
+  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Mode</span><b>${s.manual?'Added by hand':s.mode==='sw'?'Stopwatch':'Timer · '+dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagFill(s)};margin-right:6px"></span>${esc(tagNames(s))}</b><span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Used another app':'Gave up'}</b>`}</div><div class="btns"><button class="b2" id="sEdit">Edit</button><button class="b1" data-x>Close</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#sEdit').onclick=()=>editSession(id)})}
+
+// Log something done away from the timer. Same time, tree and coins as a live session, but no chest, rare tree or combo
+function addSession(){const now=Date.now(),day=F.kind==='day'?addDays(sod(now),F.off):sod(now),m0=Math.min(180,S.lastMin),st=new Date(now-m0*MIN),iso=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+  const opt=(v,n,on)=>`<option value="${esc(v)}" ${on?'selected':''}>${esc(n)}</option>`,own=S.owned.filter(x=>SP[x]);
+  openSheet(`<h3>Add a session</h3><p class="muted small">For time you spent without the timer. It earns normal coins, but no chest, rare tree or combo.</p>
+   <div class="two"><label class="fl">Date<input class="field" id="aDay" type="date" min="${iso(addDays(sod(now),-365))}" max="${iso(now)}" value="${iso(day===sod(now)?st:day)}"></label><label class="fl">Started at<input class="field" id="aTime" type="time" value="${pad(st.getHours())}:${pad(st.getMinutes())}"></label></div>
+   <label class="fl">Minutes<input class="field" id="aMin" type="number" inputmode="numeric" min="1" max="180" value="${m0}"></label>
+   <label class="fl">Tag<select class="field" id="aTag">${S.tags.map(t=>opt(t.n,t.n,t.n===S.tag)).join('')}</select></label>
+   <label class="fl">At the same time<select class="field" id="aTag2">${opt('','Nothing else',!S.tag2)}${S.tags.map(t=>opt(t.n,t.n,t.n===S.tag2)).join('')}</select></label>
+   <label class="fl">Tree<select class="field" id="aSp">${own.map(x=>opt(x,SP[x].name,x===S.selected)).join('')}</select></label>
+   <div class="btns"><button class="b2" data-x>Cancel</button><button class="b1" id="aOk">Add</button></div>`,el=>{const v=i=>el.querySelector(i).value;el.querySelector('[data-x]').onclick=closeSheet;
+   el.querySelector('#aOk').onclick=()=>{const min=Math.round(+v('#aMin')),d=/^(\d{4})-(\d\d)-(\d\d)$/.exec(v('#aDay')),h=/^(\d\d):(\d\d)/.exec(v('#aTime'));
+     if(!d||!h)return toast('Choose a date and start time');if(!(min>=1&&min<=180))return toast('Enter 1 to 180 minutes');
+     const start=new Date(+d[1],+d[2]-1,+d[3],+h[1],+h[2]).getTime(),end=start+min*MIN;
+     if(end>Date.now())return toast('That session would end in the future');if(start<addDays(sod(Date.now()),-365))return toast('Choose a date in the last year');
+     const hit=done().find(s=>s.start<end&&s.end>start);if(hit)return toast(`You already have a session at ${fmtT(hit.start)} – ${fmtT(hit.end)}`);
+     const t=T();if(t&&end>t.start)return toast('That overlaps the session running now');
+     const tag=v('#aTag'),t2=v('#aTag2'),sp=v('#aSp'),coins=coinsFor(min);
+     const s={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),sp,tag,...(t2&&t2!==tag?{tag2:t2}:{}),mode:'timer',manual:true,start,end,planned:min,focusMs:min*MIN,status:'done',coins,reason:'',at:Date.now()};
+     S.sessions.push(s);S.sessions.sort((a,b)=>a.start-b.start);S.coins+=coins;S.tx.unshift({t:Date.now(),a:coins,l:`${SP[sp].name} added by hand · ${dur(min)}`});save();
+     newTreeId=s.id;F.kind='day';F.off=Math.round((sod(start)-sod(Date.now()))/864e5);closeSheet();setCoins();renderForest();buzz(12);toast(`Added ${dur(min)} · +${coins} coins`);checkAch()}})}
+$('#addBtn').onclick=()=>{buzz(6);addSession()};
 
 // Fix a session after the fact: change its tag, shorten it (forgot to stop), or delete it
 function editSession(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;const ok=s.status==='done',max=Math.max(1,Math.round(s.focusMs/MIN)),tags=[...new Set([...tagsOf(s),...S.tags.map(t=>t.n)])];
@@ -1064,13 +1087,16 @@ const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,''))
 const ghHeaders=tok=>({Authorization:`Bearer ${tok}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
 function ghErr(st){return new Error(st===401?'GitHub rejected the token. It may have expired, so reconnect with a new one.':st===403?'The token can’t write to this repo. Give it Contents: Read and write.':st===404?'Repo not found, or the token can’t see it.':`GitHub error ${st}`)}
 async function ghFile(method,body){const r=await fetch(`https://api.github.com/repos/${SY.repo}/contents/${FILE}`,{method,cache:'no-store',headers:{...ghHeaders(SY.token),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});return r}
-const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)+(t.free?'f':'')+JSON.stringify(t.gh||[])).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0]);
+const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)+(t.free?'f':'')+JSON.stringify(t.gh||[])).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0,d.recapSeen||0,(d.goal&&d.goal.at)||0]);
+// The goal changed most recently wins on every device. A device that never dated its own goal keeps it for its past days
+function newerGoal(L,R){const a=L||{},b=R||{};if((b.at||0)<=(a.at||0))return L;return a.at||!(b.h||[]).length?b:{...b,h:[[0,a.min,a.tag==null?b.h[0][2]:a.tag],...b.h.filter(e=>e[0]>0)]}}
 function mergeData(L,R){
   R=merge(defaults(),R);
+  const fresh=!L.sessions.length&&!L.tx.length;if((L.resetAt||0)<=(R.resetAt||0))L.goal=fresh&&!L.goal.at?R.goal:newerGoal(L.goal,R.goal);
   const keepLocal={settings:L.settings,timer:L.timer,lastMin:L.lastMin,mode:L.mode,selected:L.selected,tag:L.tag,showDead:L.showDead,cmp:L.cmp,tag2:L.tag2,goal:L.goal,biome:L.biome,freezes:L.freezes,settled:L.settled};
   if((R.resetAt||0)>(L.resetAt||0)){const n=Object.assign(R,keepLocal);if(!n.owned.includes(n.selected))n.selected='oak';if(!n.tags.some(t=>t.n===n.tag))n.tag=n.tags[0].n;if(n.tag2===n.tag||!n.tags.some(t=>t.n===n.tag2))n.tag2='';n.coins=n.tx.reduce((a,t)=>a+t.a,0);return n}
   if((L.resetAt||0)>(R.resetAt||0))return L;
-  const fresh=!L.sessions.length&&!L.tx.length;if(fresh){L.goal=R.goal;L.biome=R.biome;if(SP[R.selected])L.selected=R.selected}
+  if(fresh){L.biome=R.biome;if(SP[R.selected])L.selected=R.selected}
   ['gone','tagsGone'].forEach(k=>Object.entries(R[k]||{}).forEach(([i,t])=>{if(!(L[k][i]>=t))L[k][i]=t}));
   const mine=new Map(L.sessions.map(s=>[s.id,s]));R.sessions.forEach(s=>{const l=s&&mine.get(s.id);if(l&&(s.at||0)>(l.at||0))Object.assign(l,s)});
   const ids=new Set(L.sessions.map(s=>s.id));R.sessions.forEach(s=>{if(s&&!ids.has(s.id)&&SP[s.sp]&&typeof s.start==='number')L.sessions.push(s)});L.sessions=L.sessions.filter(s=>!L.gone[s.id]).sort((a,b)=>a.start-b.start);
@@ -1169,13 +1195,20 @@ const cap1=s=>s[0].toUpperCase()+s.slice(1);
 // ---- goal + streak ----
 function goalTag(){if(S.goal.tag==null)S.goal.tag=done().some(s=>s.tag==='Study')?'Study':'all';return S.goal.tag}
 function dayTotals(tag){const m={};done().forEach(s=>{if(tag&&tag!=='all'&&!hasTag(s,tag))return;let a=s.start;while(a<s.end){const d=sod(a),nb=Math.min(s.end,addDays(d,1));m[d]=(m[d]||0)+ovl(s,a,nb)/MIN;a=nb}});return m}
-function streakInfo(){const m=dayTotals(goalTag()),g=S.goal.min,fz=new Set(S.frozen),today=sod(Date.now()),met=d=>(m[d]||0)>=g;
-  const keys=Object.keys(m).map(Number),first=keys.length?Math.min(...keys):today;let cur=0,d=today;if(met(d))cur++;d=addDays(d,-1);
+// S.goal.h = [[dayStart, minutes, tag], ...]: each change is dated, so past days keep the goal and tag they had at the time
+function mainGoalOn(day){const h=S.goal.h||[];let e=h[0];h.forEach(x=>{if(x[0]<=day)e=x});return e?{min:e[1],tag:e[2]}:{min:S.goal.min,tag:goalTag()}}
+function setMainGoal(min,tag){const g=S.goal,d=sod(Date.now());min=Math.min(600,Math.max(15,min));
+  if(!(g.h||[]).length)g.h=[[0,g.min,goalTag()]];
+  g.h=g.h.filter(e=>e[0]<d);const p=g.h[g.h.length-1];if(p[1]!==min||p[2]!==tag)g.h.push([d,min,tag]);
+  g.min=min;g.tag=tag;g.at=Date.now();save()}
+function goalMet(){const tot={};return d=>{const g=mainGoalOn(d),m=tot[g.tag]||(tot[g.tag]=dayTotals(g.tag));return (m[d]||0)>=g.min}}
+function streakInfo(){const m=dayTotals(goalTag()),fz=new Set(S.frozen),today=sod(Date.now()),met=goalMet();
+  const keys=Object.keys(dayTotals('all')).map(Number),first=keys.length?Math.min(...keys):today;let cur=0,d=today;if(met(d))cur++;d=addDays(d,-1);
   while(d>=first){if(met(d))cur++;else if(!fz.has(d))break;d=addDays(d,-1)}
   let best=0,run=0;for(let x=first;x<=today;x=addDays(x,1)){if(met(x)){run++;if(run>best)best=run}else if(!fz.has(x)&&x<today)run=0}
   return {cur,best,todayMin:m[today]||0,metToday:met(today),m}}
-function settleStreak(){const today=sod(Date.now()),y=addDays(today,-1),m=dayTotals(goalTag()),g=S.goal.min,keys=Object.keys(m).map(Number);
-  if(!keys.length){S.settled=y;return}const fz=new Set(S.frozen),met=d=>(m[d]||0)>=g;
+function settleStreak(){const today=sod(Date.now()),y=addDays(today,-1),keys=Object.keys(dayTotals('all')).map(Number);
+  if(!keys.length){S.settled=y;return}const fz=new Set(S.frozen),met=goalMet();
   const alive=day=>{let x=addDays(day,-1);for(let i=0;i<400;i++){if(met(x))return true;if(!fz.has(x))return false;x=addDays(x,-1)}return false};
   let d=S.settled?addDays(S.settled,1):Math.min(...keys),used=0;
   for(;d<=y;d=addDays(d,1)){if(met(d)||fz.has(d))continue;if(S.freezes>0&&alive(d)){S.freezes--;S.frozen.push(d);fz.add(d);used++}}
@@ -1184,7 +1217,7 @@ function goalRing(frac){const r=15,C=2*Math.PI*r;return `<svg viewBox="0 0 36 36
 function renderGoalStrip(){const si=streakInfo(),g=S.goal.min,tg=goalTag(),f=si.todayMin/g;
   $('#homeHead').innerHTML=`<button class="goalBtn" id="goalBtn" aria-label="Daily goal">${goalRing(f)}<span><b>${si.metToday?'Goal reached':`${dur(si.todayMin)} of ${dur(g)}`}</b><small>${si.metToday?`${dur(si.todayMin)} today`:'Daily goal'}${tg!=='all'?' · '+esc(tg):''}</small></span></button><button class="streakBtn ${si.cur?'':'cold'}" id="streakBtn" aria-label="Streak">${FLAME}<b>${si.cur}</b></button>`;
   renderTagGoals();  renderBanner(si)}
-function comboLeft(){const last=done().slice(-1)[0];if(!last||last.focusMs<10*MIN)return 0;const r=last.end+COMBO_MS-Date.now();return r>0?r:0}
+function comboLeft(){const last=done().filter(s=>!s.manual).slice(-1)[0];if(!last||last.focusMs<10*MIN)return 0;const r=last.end+COMBO_MS-Date.now();return r>0?r:0}
 function renderBanner(si){const el=$('#homeBanner');if(!el)return;si=si||streakInfo();const now=new Date(),cl=comboLeft();let h='';
   if(cl)h=`<div class="hb combo"><span><b>1.5× coins</b> if you start in the next ${clock(cl)}</span></div>`;
   else if(tagsOf(S).some(tagFree))h=`<div class="hb">${NOPHONE}<span>Screen-free: other apps wither your tree</span></div>`;
@@ -1197,11 +1230,11 @@ function goalSheet(){const tags=[...new Set([...S.tags.map(t=>t.n),...done().fla
   el.querySelector('#gBody').innerHTML=`<div class="rowi" style="padding:0"><span class="lbl">Overall goal<span class="sub">Builds your streak</span></span><span class="stepper"><button data-gs="-15" aria-label="Less">−</button><b>${dur(S.goal.min)}</b><button data-gs="15" aria-label="More">+</button></span></div>
    <div class="rowi" style="padding:0"><span class="lbl">Counts</span><select class="sel" id="gTag"><option value="all">All tags</option>${tags.map(t=>`<option value="${esc(t)}" ${t===goalTag()?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
    <div class="grid3" style="margin-top:12px"><div class="kpi sm"><b>${si.cur}</b><span>Current streak</span></div><div class="kpi sm"><b>${si.best}</b><span>Best streak</span></div><div class="kpi sm"><b>${S.freezes}/${FREEZE_MAX}</b><span>Freezes</span></div></div>
-   <p class="muted small">Hit your goal on consecutive days to build a streak. A streak freeze covers one missed day automatically.</p>
+   <p class="muted small">Hit your goal on consecutive days to build a streak. A streak freeze covers one missed day automatically. Changing your goal counts from today, so past days stay as they were.</p>
    <h2 style="margin:18px 0 2px">Goals for each tag</h2><p class="muted small">Set a daily goal for anything you want to keep up with. These don’t affect your streak.</p>${tagGoalRows()}`};
   openSheet(`<h3>Daily goals</h3><div id="gBody"></div><div class="btns"><button class="b2" id="gShop">Get freezes</button><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
-   el.addEventListener('click',e=>{const tb=e.target.closest('[data-tgs]');if(tb){const t=S.tags[+tb.dataset.i];setTagGoal(t,goalNow(t)+ +tb.dataset.tgs);buzz(5);draw(el);return}const b=e.target.closest('[data-gs]');if(b){S.goal.min=Math.min(600,Math.max(15,S.goal.min+ +b.dataset.gs));save();buzz(5);draw(el)}});
-   el.addEventListener('change',e=>{if(e.target.id==='gTag'){S.goal.tag=e.target.value;save();draw(el)}});
+   el.addEventListener('click',e=>{const tb=e.target.closest('[data-tgs]');if(tb){const t=S.tags[+tb.dataset.i];setTagGoal(t,goalNow(t)+ +tb.dataset.tgs);buzz(5);draw(el);return}const b=e.target.closest('[data-gs]');if(b){setMainGoal(S.goal.min+ +b.dataset.gs,goalTag());buzz(5);draw(el)}});
+   el.addEventListener('change',e=>{if(e.target.id==='gTag'){setMainGoal(S.goal.min,e.target.value);draw(el)}});
    el.querySelector('#gShop').onclick=()=>{closeSheet();shopTab='boost';go('shop')};el.querySelector('[data-x]').onclick=closeSheet},()=>RENDER[cur]())}
 $('#homeHead').addEventListener('click',e=>{if(e.target.closest('#goalBtn')||e.target.closest('#streakBtn')){buzz(6);goalSheet()}});
 
@@ -1287,7 +1320,7 @@ function recapData(ws){const we=addDays(ws,7),pw=addDays(ws,-7),inW=s=>s.start>=
   const mins=ok.reduce((a,s)=>a+s.focusMs,0)/MIN,prev=done().filter(s=>s.start>=pw&&s.start<ws).reduce((a,s)=>a+s.focusMs,0)/MIN;
   const dm={};ok.forEach(s=>{const d=sod(s.start);dm[d]=(dm[d]||0)+s.focusMs/MIN});const bd=Object.entries(dm).sort((a,b)=>b[1]-a[1])[0];
   const tm={};ok.forEach(s=>tagsOf(s).forEach(n=>tm[n]=(tm[n]||0)+s.focusMs/MIN));const tt=Object.entries(tm).sort((a,b)=>b[1]-a[1])[0];
-  const gm=dayTotals(goalTag());let gd=0;for(let d=ws;d<we&&d<=Date.now();d=addDays(d,1))if((gm[d]||0)>=S.goal.min)gd++;
+  const met=goalMet();let gd=0;for(let d=ws;d<we&&d<=Date.now();d=addDays(d,1))if(met(d))gd++;
   return {ws,we,mins,prev,ok,dead:all.length-ok.length,best:bd,top:tt,goalDays:gd,rares:ok.filter(s=>s.rare).length,longest:Math.max(0,...ok.map(s=>s.focusMs))/MIN}}
 function recapSheet(ws){const draw=el=>{const r=recapData(ws),ch=r.prev?Math.round((r.mins-r.prev)/r.prev*100):null,isCur=ws===sow(Date.now());
   el.querySelector('#rcBody').innerHTML=`<div class="nav" style="margin-top:0"><button id="rcPrev" aria-label="Previous week">${I.left}</button><b>${isCur?'This week':`Week of ${fmtD(ws,{day:'numeric',month:'short'})}`}</b><button id="rcNext" aria-label="Next week" ${isCur?'disabled':''}>${I.right}</button></div>

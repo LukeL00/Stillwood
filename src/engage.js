@@ -8,13 +8,20 @@ const cap1=s=>s[0].toUpperCase()+s.slice(1);
 // ---- goal + streak ----
 function goalTag(){if(S.goal.tag==null)S.goal.tag=done().some(s=>s.tag==='Study')?'Study':'all';return S.goal.tag}
 function dayTotals(tag){const m={};done().forEach(s=>{if(tag&&tag!=='all'&&!hasTag(s,tag))return;let a=s.start;while(a<s.end){const d=sod(a),nb=Math.min(s.end,addDays(d,1));m[d]=(m[d]||0)+ovl(s,a,nb)/MIN;a=nb}});return m}
-function streakInfo(){const m=dayTotals(goalTag()),g=S.goal.min,fz=new Set(S.frozen),today=sod(Date.now()),met=d=>(m[d]||0)>=g;
-  const keys=Object.keys(m).map(Number),first=keys.length?Math.min(...keys):today;let cur=0,d=today;if(met(d))cur++;d=addDays(d,-1);
+// S.goal.h = [[dayStart, minutes, tag], ...]: each change is dated, so past days keep the goal and tag they had at the time
+function mainGoalOn(day){const h=S.goal.h||[];let e=h[0];h.forEach(x=>{if(x[0]<=day)e=x});return e?{min:e[1],tag:e[2]}:{min:S.goal.min,tag:goalTag()}}
+function setMainGoal(min,tag){const g=S.goal,d=sod(Date.now());min=Math.min(600,Math.max(15,min));
+  if(!(g.h||[]).length)g.h=[[0,g.min,goalTag()]];
+  g.h=g.h.filter(e=>e[0]<d);const p=g.h[g.h.length-1];if(p[1]!==min||p[2]!==tag)g.h.push([d,min,tag]);
+  g.min=min;g.tag=tag;g.at=Date.now();save()}
+function goalMet(){const tot={};return d=>{const g=mainGoalOn(d),m=tot[g.tag]||(tot[g.tag]=dayTotals(g.tag));return (m[d]||0)>=g.min}}
+function streakInfo(){const m=dayTotals(goalTag()),fz=new Set(S.frozen),today=sod(Date.now()),met=goalMet();
+  const keys=Object.keys(dayTotals('all')).map(Number),first=keys.length?Math.min(...keys):today;let cur=0,d=today;if(met(d))cur++;d=addDays(d,-1);
   while(d>=first){if(met(d))cur++;else if(!fz.has(d))break;d=addDays(d,-1)}
   let best=0,run=0;for(let x=first;x<=today;x=addDays(x,1)){if(met(x)){run++;if(run>best)best=run}else if(!fz.has(x)&&x<today)run=0}
   return {cur,best,todayMin:m[today]||0,metToday:met(today),m}}
-function settleStreak(){const today=sod(Date.now()),y=addDays(today,-1),m=dayTotals(goalTag()),g=S.goal.min,keys=Object.keys(m).map(Number);
-  if(!keys.length){S.settled=y;return}const fz=new Set(S.frozen),met=d=>(m[d]||0)>=g;
+function settleStreak(){const today=sod(Date.now()),y=addDays(today,-1),keys=Object.keys(dayTotals('all')).map(Number);
+  if(!keys.length){S.settled=y;return}const fz=new Set(S.frozen),met=goalMet();
   const alive=day=>{let x=addDays(day,-1);for(let i=0;i<400;i++){if(met(x))return true;if(!fz.has(x))return false;x=addDays(x,-1)}return false};
   let d=S.settled?addDays(S.settled,1):Math.min(...keys),used=0;
   for(;d<=y;d=addDays(d,1)){if(met(d)||fz.has(d))continue;if(S.freezes>0&&alive(d)){S.freezes--;S.frozen.push(d);fz.add(d);used++}}
@@ -23,7 +30,7 @@ function goalRing(frac){const r=15,C=2*Math.PI*r;return `<svg viewBox="0 0 36 36
 function renderGoalStrip(){const si=streakInfo(),g=S.goal.min,tg=goalTag(),f=si.todayMin/g;
   $('#homeHead').innerHTML=`<button class="goalBtn" id="goalBtn" aria-label="Daily goal">${goalRing(f)}<span><b>${si.metToday?'Goal reached':`${dur(si.todayMin)} of ${dur(g)}`}</b><small>${si.metToday?`${dur(si.todayMin)} today`:'Daily goal'}${tg!=='all'?' · '+esc(tg):''}</small></span></button><button class="streakBtn ${si.cur?'':'cold'}" id="streakBtn" aria-label="Streak">${FLAME}<b>${si.cur}</b></button>`;
   renderTagGoals();  renderBanner(si)}
-function comboLeft(){const last=done().slice(-1)[0];if(!last||last.focusMs<10*MIN)return 0;const r=last.end+COMBO_MS-Date.now();return r>0?r:0}
+function comboLeft(){const last=done().filter(s=>!s.manual).slice(-1)[0];if(!last||last.focusMs<10*MIN)return 0;const r=last.end+COMBO_MS-Date.now();return r>0?r:0}
 function renderBanner(si){const el=$('#homeBanner');if(!el)return;si=si||streakInfo();const now=new Date(),cl=comboLeft();let h='';
   if(cl)h=`<div class="hb combo"><span><b>1.5× coins</b> if you start in the next ${clock(cl)}</span></div>`;
   else if(tagsOf(S).some(tagFree))h=`<div class="hb">${NOPHONE}<span>Screen-free: other apps wither your tree</span></div>`;
@@ -36,11 +43,11 @@ function goalSheet(){const tags=[...new Set([...S.tags.map(t=>t.n),...done().fla
   el.querySelector('#gBody').innerHTML=`<div class="rowi" style="padding:0"><span class="lbl">Overall goal<span class="sub">Builds your streak</span></span><span class="stepper"><button data-gs="-15" aria-label="Less">−</button><b>${dur(S.goal.min)}</b><button data-gs="15" aria-label="More">+</button></span></div>
    <div class="rowi" style="padding:0"><span class="lbl">Counts</span><select class="sel" id="gTag"><option value="all">All tags</option>${tags.map(t=>`<option value="${esc(t)}" ${t===goalTag()?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
    <div class="grid3" style="margin-top:12px"><div class="kpi sm"><b>${si.cur}</b><span>Current streak</span></div><div class="kpi sm"><b>${si.best}</b><span>Best streak</span></div><div class="kpi sm"><b>${S.freezes}/${FREEZE_MAX}</b><span>Freezes</span></div></div>
-   <p class="muted small">Hit your goal on consecutive days to build a streak. A streak freeze covers one missed day automatically.</p>
+   <p class="muted small">Hit your goal on consecutive days to build a streak. A streak freeze covers one missed day automatically. Changing your goal counts from today, so past days stay as they were.</p>
    <h2 style="margin:18px 0 2px">Goals for each tag</h2><p class="muted small">Set a daily goal for anything you want to keep up with. These don’t affect your streak.</p>${tagGoalRows()}`};
   openSheet(`<h3>Daily goals</h3><div id="gBody"></div><div class="btns"><button class="b2" id="gShop">Get freezes</button><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
-   el.addEventListener('click',e=>{const tb=e.target.closest('[data-tgs]');if(tb){const t=S.tags[+tb.dataset.i];setTagGoal(t,goalNow(t)+ +tb.dataset.tgs);buzz(5);draw(el);return}const b=e.target.closest('[data-gs]');if(b){S.goal.min=Math.min(600,Math.max(15,S.goal.min+ +b.dataset.gs));save();buzz(5);draw(el)}});
-   el.addEventListener('change',e=>{if(e.target.id==='gTag'){S.goal.tag=e.target.value;save();draw(el)}});
+   el.addEventListener('click',e=>{const tb=e.target.closest('[data-tgs]');if(tb){const t=S.tags[+tb.dataset.i];setTagGoal(t,goalNow(t)+ +tb.dataset.tgs);buzz(5);draw(el);return}const b=e.target.closest('[data-gs]');if(b){setMainGoal(S.goal.min+ +b.dataset.gs,goalTag());buzz(5);draw(el)}});
+   el.addEventListener('change',e=>{if(e.target.id==='gTag'){setMainGoal(S.goal.min,e.target.value);draw(el)}});
    el.querySelector('#gShop').onclick=()=>{closeSheet();shopTab='boost';go('shop')};el.querySelector('[data-x]').onclick=closeSheet},()=>RENDER[cur]())}
 $('#homeHead').addEventListener('click',e=>{if(e.target.closest('#goalBtn')||e.target.closest('#streakBtn')){buzz(6);goalSheet()}});
 
@@ -126,7 +133,7 @@ function recapData(ws){const we=addDays(ws,7),pw=addDays(ws,-7),inW=s=>s.start>=
   const mins=ok.reduce((a,s)=>a+s.focusMs,0)/MIN,prev=done().filter(s=>s.start>=pw&&s.start<ws).reduce((a,s)=>a+s.focusMs,0)/MIN;
   const dm={};ok.forEach(s=>{const d=sod(s.start);dm[d]=(dm[d]||0)+s.focusMs/MIN});const bd=Object.entries(dm).sort((a,b)=>b[1]-a[1])[0];
   const tm={};ok.forEach(s=>tagsOf(s).forEach(n=>tm[n]=(tm[n]||0)+s.focusMs/MIN));const tt=Object.entries(tm).sort((a,b)=>b[1]-a[1])[0];
-  const gm=dayTotals(goalTag());let gd=0;for(let d=ws;d<we&&d<=Date.now();d=addDays(d,1))if((gm[d]||0)>=S.goal.min)gd++;
+  const met=goalMet();let gd=0;for(let d=ws;d<we&&d<=Date.now();d=addDays(d,1))if(met(d))gd++;
   return {ws,we,mins,prev,ok,dead:all.length-ok.length,best:bd,top:tt,goalDays:gd,rares:ok.filter(s=>s.rare).length,longest:Math.max(0,...ok.map(s=>s.focusMs))/MIN}}
 function recapSheet(ws){const draw=el=>{const r=recapData(ws),ch=r.prev?Math.round((r.mins-r.prev)/r.prev*100):null,isCur=ws===sow(Date.now());
   el.querySelector('#rcBody').innerHTML=`<div class="nav" style="margin-top:0"><button id="rcPrev" aria-label="Previous week">${I.left}</button><b>${isCur?'This week':`Week of ${fmtD(ws,{day:'numeric',month:'short'})}`}</b><button id="rcNext" aria-label="Next week" ${isCur?'disabled':''}>${I.right}</button></div>

@@ -25,12 +25,13 @@ Once it's installed, Stillwood opens full screen and works offline.
 - 3D-style forest by day, week, month or year; tap a tree to see its session
 - Compare: today vs yesterday, this week vs last week, or this month vs last month, at the same point in time, running-total chart, last 8 weeks or months, filterable by tag such as Study
 - Tap any bar (or the running-total chart) to see the exact time for that hour, day, week or month, with a breakdown by tag
-- Daily goal ring and streaks (pick the goal and which tag counts), streak freezes from the Shop, and a "streak at risk" banner in the evening
+- Daily goal ring and streaks (pick the goal and which tag counts), streak freezes from the Shop (changing the goal or its tag counts from today, so past days keep the goal they had), and a "streak at risk" banner in the evening
 - Rewards: rare Golden and Aurora trees, a daily chest on your first session, and 1.5× coins for starting another session within 10 minutes
 - 19 awards with coin rewards, a tree album with silhouettes for species you haven't grown, and two trees you can only earn (Ancient Oak, Starlight Pine)
 - Forest levels by total hours, unlocking new scenery: Meadow, Lakeside, Rolling Hills, Mountain Valley, Northern Lights
 - Personal-best alerts, a weekly recap (pops up on Sunday evening or next time you open it), and shareable forest and weekly images
 - Edit any session (tap its tree, then Edit): change its tag, shorten it if you forgot to stop, or delete it
+- Add a session by hand (Forest → Add session) for things done away from your phone, such as swimming. It earns normal coins, but no chest, rare tree or combo
 - Two tags at once, for things like listening to a language while exercising: each tag gets the full time, totals, coins and streaks count it once
 - Daily goals for individual tags, shown on the timer screen, with a 7-day record in Stats. Changing a goal never re-judges past days
 - Screen-free tags: lock your phone or stay in Stillwood, but using another app for more than 15 seconds withers the tree. Uses Chrome's idle detection to tell a locked phone from another app, and asks you when it can't tell

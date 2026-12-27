@@ -11,7 +11,7 @@ const freeColour=()=>PALETTE.find(c=>!S.tags.some(t=>tcol(t).toLowerCase()===c))
 const XQUOTES=['Cosy focus, warm results.','Quiet as fresh snow.','One more session, then cocoa.','Small lights make a bright tree.','Wrap up this task like a gift.'];
 const QUOTES=['Stay with it. Your tree is listening.','Small roots, steady growth.','Phone down, mind up.','One task. One tree.','The quiet work is the real work.','Breathe, then keep going.','Every minute is a new ring in the trunk.','Let the noise settle like leaves.'];
 const defaults=()=>({v:1,coins:0,owned:['oak'],decor:[],decorShown:[],selected:'oak',sessions:[],tx:[],timer:null,
-  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4},{n:'Screen-free',c:6,free:true}],tag:'Focus',tag2:'',lastMin:25,mode:'timer',resetAt:0,sfAdded:false,gone:{},tagsGone:{},goal:{min:120,tag:null},freezes:0,frozen:[],settled:0,chestDay:0,ach:{},biome:'auto',recapSeen:0,cmp:{unit:'week',tag:null},showDead:false,
+  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4},{n:'Screen-free',c:6,free:true}],tag:'Focus',tag2:'',lastMin:25,mode:'timer',resetAt:0,sfAdded:false,gone:{},tagsGone:{},goal:{min:120,tag:null,h:[],at:0},freezes:0,frozen:[],settled:0,chestDay:0,ach:{},biome:'auto',recapSeen:0,cmp:{unit:'week',tag:null},showDead:false,
   settings:{sfMode:'auto',festive:'auto',defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,name:''}});
 let S, memOnly=false;
 function merge(d,o){if(!o||typeof o!=='object')return d;for(const k in d){if(o[k]===undefined)o[k]=d[k];else if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))o[k]=merge(d[k],o[k])}return o}
@@ -266,7 +266,29 @@ $('#land').onclick=e=>{const g=e.target.closest('[data-id]');if(g){buzz(6);sessi
 $('#fDead').addEventListener('click',e=>{const g=e.target.closest('.deadRow [data-id]');if(g)sessionSheet(g.dataset.id)});
 function sessionSheet(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;const sp=SP[s.sp],ok=s.status==='done';
   openSheet(`<div style="display:flex;gap:14px;align-items:center"><div style="width:90px;height:100px;flex:none">${treeSVG(s.sp,ok?4:3,!ok,'',s.rare)}</div><div><h3>${s.rare?RARE[s.rare].name+' ':''}${esc(sp.name)}</h3><div class="muted" style="font-weight:800">${ok?'Grown successfully':'Withered'}</div></div></div>
-  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Mode</span><b>${s.mode==='sw'?'Stopwatch':'Timer · '+dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagFill(s)};margin-right:6px"></span>${esc(tagNames(s))}</b><span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Used another app':'Gave up'}</b>`}</div><div class="btns"><button class="b2" id="sEdit">Edit</button><button class="b1" data-x>Close</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#sEdit').onclick=()=>editSession(id)})}
+  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Mode</span><b>${s.manual?'Added by hand':s.mode==='sw'?'Stopwatch':'Timer · '+dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagFill(s)};margin-right:6px"></span>${esc(tagNames(s))}</b><span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Used another app':'Gave up'}</b>`}</div><div class="btns"><button class="b2" id="sEdit">Edit</button><button class="b1" data-x>Close</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#sEdit').onclick=()=>editSession(id)})}
+
+// Log something done away from the timer. Same time, tree and coins as a live session, but no chest, rare tree or combo
+function addSession(){const now=Date.now(),day=F.kind==='day'?addDays(sod(now),F.off):sod(now),m0=Math.min(180,S.lastMin),st=new Date(now-m0*MIN),iso=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+  const opt=(v,n,on)=>`<option value="${esc(v)}" ${on?'selected':''}>${esc(n)}</option>`,own=S.owned.filter(x=>SP[x]);
+  openSheet(`<h3>Add a session</h3><p class="muted small">For time you spent without the timer. It earns normal coins, but no chest, rare tree or combo.</p>
+   <div class="two"><label class="fl">Date<input class="field" id="aDay" type="date" min="${iso(addDays(sod(now),-365))}" max="${iso(now)}" value="${iso(day===sod(now)?st:day)}"></label><label class="fl">Started at<input class="field" id="aTime" type="time" value="${pad(st.getHours())}:${pad(st.getMinutes())}"></label></div>
+   <label class="fl">Minutes<input class="field" id="aMin" type="number" inputmode="numeric" min="1" max="180" value="${m0}"></label>
+   <label class="fl">Tag<select class="field" id="aTag">${S.tags.map(t=>opt(t.n,t.n,t.n===S.tag)).join('')}</select></label>
+   <label class="fl">At the same time<select class="field" id="aTag2">${opt('','Nothing else',!S.tag2)}${S.tags.map(t=>opt(t.n,t.n,t.n===S.tag2)).join('')}</select></label>
+   <label class="fl">Tree<select class="field" id="aSp">${own.map(x=>opt(x,SP[x].name,x===S.selected)).join('')}</select></label>
+   <div class="btns"><button class="b2" data-x>Cancel</button><button class="b1" id="aOk">Add</button></div>`,el=>{const v=i=>el.querySelector(i).value;el.querySelector('[data-x]').onclick=closeSheet;
+   el.querySelector('#aOk').onclick=()=>{const min=Math.round(+v('#aMin')),d=/^(\d{4})-(\d\d)-(\d\d)$/.exec(v('#aDay')),h=/^(\d\d):(\d\d)/.exec(v('#aTime'));
+     if(!d||!h)return toast('Choose a date and start time');if(!(min>=1&&min<=180))return toast('Enter 1 to 180 minutes');
+     const start=new Date(+d[1],+d[2]-1,+d[3],+h[1],+h[2]).getTime(),end=start+min*MIN;
+     if(end>Date.now())return toast('That session would end in the future');if(start<addDays(sod(Date.now()),-365))return toast('Choose a date in the last year');
+     const hit=done().find(s=>s.start<end&&s.end>start);if(hit)return toast(`You already have a session at ${fmtT(hit.start)} – ${fmtT(hit.end)}`);
+     const t=T();if(t&&end>t.start)return toast('That overlaps the session running now');
+     const tag=v('#aTag'),t2=v('#aTag2'),sp=v('#aSp'),coins=coinsFor(min);
+     const s={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),sp,tag,...(t2&&t2!==tag?{tag2:t2}:{}),mode:'timer',manual:true,start,end,planned:min,focusMs:min*MIN,status:'done',coins,reason:'',at:Date.now()};
+     S.sessions.push(s);S.sessions.sort((a,b)=>a.start-b.start);S.coins+=coins;S.tx.unshift({t:Date.now(),a:coins,l:`${SP[sp].name} added by hand · ${dur(min)}`});save();
+     newTreeId=s.id;F.kind='day';F.off=Math.round((sod(start)-sod(Date.now()))/864e5);closeSheet();setCoins();renderForest();buzz(12);toast(`Added ${dur(min)} · +${coins} coins`);checkAch()}})}
+$('#addBtn').onclick=()=>{buzz(6);addSession()};
 
 // Fix a session after the fact: change its tag, shorten it (forgot to stop), or delete it
 function editSession(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;const ok=s.status==='done',max=Math.max(1,Math.round(s.focusMs/MIN)),tags=[...new Set([...tagsOf(s),...S.tags.map(t=>t.n)])];
@@ -460,13 +482,16 @@ const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,''))
 const ghHeaders=tok=>({Authorization:`Bearer ${tok}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
 function ghErr(st){return new Error(st===401?'GitHub rejected the token. It may have expired, so reconnect with a new one.':st===403?'The token can’t write to this repo. Give it Contents: Read and write.':st===404?'Repo not found, or the token can’t see it.':`GitHub error ${st}`)}
 async function ghFile(method,body){const r=await fetch(`https://api.github.com/repos/${SY.repo}/contents/${FILE}`,{method,cache:'no-store',headers:{...ghHeaders(SY.token),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});return r}
-const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)+(t.free?'f':'')+JSON.stringify(t.gh||[])).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0]);
+const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)+(t.free?'f':'')+JSON.stringify(t.gh||[])).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0,d.recapSeen||0,(d.goal&&d.goal.at)||0]);
+// The goal changed most recently wins on every device. A device that never dated its own goal keeps it for its past days
+function newerGoal(L,R){const a=L||{},b=R||{};if((b.at||0)<=(a.at||0))return L;return a.at||!(b.h||[]).length?b:{...b,h:[[0,a.min,a.tag==null?b.h[0][2]:a.tag],...b.h.filter(e=>e[0]>0)]}}
 function mergeData(L,R){
   R=merge(defaults(),R);
+  const fresh=!L.sessions.length&&!L.tx.length;if((L.resetAt||0)<=(R.resetAt||0))L.goal=fresh&&!L.goal.at?R.goal:newerGoal(L.goal,R.goal);
   const keepLocal={settings:L.settings,timer:L.timer,lastMin:L.lastMin,mode:L.mode,selected:L.selected,tag:L.tag,showDead:L.showDead,cmp:L.cmp,tag2:L.tag2,goal:L.goal,biome:L.biome,freezes:L.freezes,settled:L.settled};
   if((R.resetAt||0)>(L.resetAt||0)){const n=Object.assign(R,keepLocal);if(!n.owned.includes(n.selected))n.selected='oak';if(!n.tags.some(t=>t.n===n.tag))n.tag=n.tags[0].n;if(n.tag2===n.tag||!n.tags.some(t=>t.n===n.tag2))n.tag2='';n.coins=n.tx.reduce((a,t)=>a+t.a,0);return n}
   if((L.resetAt||0)>(R.resetAt||0))return L;
-  const fresh=!L.sessions.length&&!L.tx.length;if(fresh){L.goal=R.goal;L.biome=R.biome;if(SP[R.selected])L.selected=R.selected}
+  if(fresh){L.biome=R.biome;if(SP[R.selected])L.selected=R.selected}
   ['gone','tagsGone'].forEach(k=>Object.entries(R[k]||{}).forEach(([i,t])=>{if(!(L[k][i]>=t))L[k][i]=t}));
   const mine=new Map(L.sessions.map(s=>[s.id,s]));R.sessions.forEach(s=>{const l=s&&mine.get(s.id);if(l&&(s.at||0)>(l.at||0))Object.assign(l,s)});
   const ids=new Set(L.sessions.map(s=>s.id));R.sessions.forEach(s=>{if(s&&!ids.has(s.id)&&SP[s.sp]&&typeof s.start==='number')L.sessions.push(s)});L.sessions=L.sessions.filter(s=>!L.gone[s.id]).sort((a,b)=>a.start-b.start);

@@ -350,6 +350,7 @@ body.xmas #modeSeg button.on,body.xmas .chip.on,body.xmas .bigbtn,body.xmas .sol
 /* sheets */
 .grabZone{padding:10px 0 12px;margin:-10px 0 0;touch-action:none;cursor:grab}.grabZone .grab{margin:0 auto}
 .fl{display:block;font-weight:800;font-size:14px;margin-top:12px}.fl .field{margin-top:6px;font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .field{min-width:0;-webkit-appearance:none;appearance:none}
 .delLink{display:block;width:100%;min-height:48px;margin-top:8px;color:var(--danger);font-weight:800}
 /* long reward lists scroll instead of running off the screen */
 .result{overflow-y:auto;justify-content:flex-start}.result>:first-child{margin-top:auto}.result>:last-child{margin-bottom:auto}.result>*{flex:none}
