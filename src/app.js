@@ -34,8 +34,13 @@ const fmtT=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-d
 const done=()=>S.sessions.filter(s=>s.status==='done');
 const ovl=(s,a,b)=>{const o=Math.min(s.end,b)-Math.max(s.start,a),span=s.end-s.start;return o>0&&span>0?o*Math.min(1,s.focusMs/span):0};
 // A session can carry a second tag (two skills at once): each tag gets the full time, totals count it once
-const tagsOf=s=>s.tag2&&s.tag2!==s.tag?[s.tag,s.tag2]:[s.tag];
-const hasTag=(s,n)=>s.tag===n||s.tag2===n;
+// Tags switched while the timer ran: s.parts = [{start,end,focusMs,tag,tag2}], and each tag gets only the parts it was on for
+const partsOf=s=>s.parts&&s.parts.length?s.parts:[s];
+const tagsOf=s=>s.parts&&s.parts.length?[...new Set([s.tag,...s.parts.flatMap(tagsOf)])]:s.tag2&&s.tag2!==s.tag?[s.tag,s.tag2]:[s.tag];
+const hasTag=(s,n)=>tagsOf(s).includes(n);
+const tagParts=(s,n)=>partsOf(s).filter(p=>hasTag(p,n));
+const tagMs=ps=>{const m={};ps.forEach(p=>tagsOf(p).forEach(n=>m[n]=(m[n]||0)+p.focusMs));return m};
+function setParts(s,ps){const e=Object.entries(tagMs(ps)).sort((a,b)=>b[1]-a[1]);s.parts=ps;s.tag=e[0][0];s.tag2=e[1]?e[1][0]:''}
 const tagNames=s=>tagsOf(s).join(' + ');
 const tagFill=s=>{const [a,b]=tagsOf(s).map(tagColor);return b?`linear-gradient(90deg,${a} 50%,${b} 50%)`:a};
 const tagColor=n=>tcol(S.tags.find(x=>x.n===n));
@@ -187,10 +192,24 @@ $('#plantBtn').onclick=async()=>{Snd.ac();if(T())return showFocus();
   if(T().sf)await sfWatch(true);
   if(S.settings.notify&&'Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch(e){}}};
 function showFocus(){const t=T();if(!t)return;$('#focus').classList.add('on');$('#tabs').classList.add('hide');lastStage=-1;lastTick='';$('#fRing').innerHTML=ringSVG(0,false,true);setBar();
-  $('#fTag').innerHTML=`<span class="dot" style="background:${tagFill(t)};width:10px;height:10px;border-radius:50%"></span><span class="tn">${esc(tagNames(t))}</span>`;
+  renderFTag();
   $('#pauseBtn').style.display=S.settings.allowPause?'':'none';$('#ambBtn').innerHTML=S.settings.ambient==='off'?I.mute:I.sound;
   const QL=FESTIVE?[...XQUOTES,...QUOTES]:QUOTES;let qi=Math.floor(Math.random()*QL.length);const q=$('#quote');q.textContent=QL[qi];clearInterval(quoteI);quoteI=setInterval(()=>{q.style.opacity=0;setTimeout(()=>{qi=(qi+1)%QL.length;q.textContent=QL[qi];q.style.opacity=1},500)},20000);
   setCoins();tick();clearInterval(tickI);tickI=setInterval(tick,250);schedule()}
+function renderFTag(){const t=T();if(t)$('#fTag').innerHTML=`<span class="dot" style="background:${tagFill(t)};width:10px;height:10px;border-radius:50%"></span><span class="tn">${esc(tagNames(t))}</span><span class="swI">${I.right}</span>`}
+// Switch tags without stopping. t.cuts = [{e:focused ms so far, w:clock time, tag, tag2}], one entry per stretch
+function timerParts(t,end,focusMs){const c=t.cuts||[];if(!c.length)return [];return c.map((k,i)=>{const n=c[i+1],a=Math.min(k.e,focusMs),b=n?Math.min(n.e,focusMs):focusMs;return {start:k.w,end:Math.min(end,n?n.w:end),focusMs:b-a,tag:k.tag,...(k.tag2?{tag2:k.tag2}:{})}}).filter(p=>p.focusMs>0&&p.end>p.start)}
+function switchTags(tag,tag2){const t=T();if(!t)return;const e=elapsed(t),c=t.cuts||(t.cuts=[{e:0,w:t.start,tag:t.tag,tag2:t.tag2||''}]),last=c[c.length-1],same=(a,b)=>[a.tag,a.tag2||''].sort().join('|')===[b.tag,b.tag2||''].sort().join('|');
+  if(e-last.e<5000){last.tag=tag;last.tag2=tag2}else c.push({e,w:Date.now(),tag,tag2});
+  if(c.length>1&&same(c[c.length-1],c[c.length-2]))c.pop();
+  t.tag=tag;t.tag2=tag2;t.sf=tagsOf(t).some(tagFree);save();if(t.sf)sfWatch(true);lastTick='';renderFTag();tick()}
+$('#fTag').onclick=()=>{const t=T();if(!t)return;buzz(6);let on=tagsOf(t);const names=[...new Set([...on,...S.tags.map(x=>x.n)])];
+  openSheet(`<h3>Switch tags</h3><p class="muted small">The timer keeps going. Tap to turn a tag on or off, up to two at once. Each tag only gets the time it was on.</p><div class="tagList" id="swL"></div><div class="btns"><button class="b2" data-x>Cancel</button><button class="b1" id="swOk">Switch</button></div>`,el=>{
+   const draw=()=>{const now=T();if(!now)return;const f=elapsed(now),m=now.cuts?tagMs(timerParts(now,Date.now()+1,f)):Object.fromEntries(tagsOf(now).map(n=>[n,f]));
+     el.querySelector('#swL').innerHTML=names.map(n=>`<button class="tagBtn ${on.includes(n)?'on':''}" data-s="${esc(n)}" aria-pressed="${on.includes(n)}"><i style="background:${tagColor(n)}"></i>${esc(n)}${m[n]>=MIN?`<small class="muted">${dur(Math.floor(m[n]/MIN))}</small>`:''}${tagFree(n)?NOPHONE:''}</button>`).join('');el.querySelector('#swOk').disabled=!on.length};draw();
+   el.querySelector('#swL').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const n=b.dataset.s;if(on.includes(n))on=on.filter(x=>x!==n);else if(on.length>1)return toast('Two at most. Turn one off first');else on=[...on,n];buzz(6);draw()};
+   el.querySelector('[data-x]').onclick=closeSheet;
+   el.querySelector('#swOk').onclick=()=>{if(!on.length)return;closeSheet();if(!T())return;switchTags(on[0],on[1]||'');toast(`Now on ${on.join(' + ')}`)}})};
 function schedule(){clearTimeout(doneT);const t=T();if(!t||t.pausedAt)return;doneT=setTimeout(tick,Math.max(0,endAt(t)-Date.now())+30)}
 function tick(){const t=T();if(!t)return;const sw=isSW(t),e=elapsed(t),p=Math.min(1,e/(sw?SWFULL:t.planned));
   if(!t.pausedAt&&Date.now()>=endAt(t)){if(t.sfWait||(t.sf&&document.hidden&&!SF.lock))return;return complete()}
@@ -214,6 +233,7 @@ $('#ambBtn').onclick=()=>{const o=['off','rain','stream','wind'];S.settings.ambi
 let newTreeId=null;
 function record(t,status,endT,focusMs,reason){const min=isSW(t)?focusMs/MIN:t.planned/MIN;const combo=status==='done'&&t.combo&&min>=10;const coins=status==='done'?Math.floor(coinsFor(min)*(combo?1.5:1)):0;const rare=status==='done'?rollRare(min):null;
   const s={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),sp:t.sp,tag:t.tag,...(t.tag2?{tag2:t.tag2}:{}),mode:isSW(t)?'sw':'timer',start:t.start,end:endT,planned:min,focusMs,status,coins,reason:reason||'',...(combo?{combo:true}:{}),...(rare?{rare}:{})};
+  const ps=timerParts(t,endT,focusMs);if(ps.length>1)setParts(s,ps);else if(ps.length){s.tag=ps[0].tag;s.tag2=ps[0].tag2||''}
   S.sessions.push(s);if(coins){S.coins+=coins;S.tx.unshift({t:Date.now(),a:coins,l:`${SP[t.sp].name} grown · ${dur(min)}${combo?' · combo ×1.5':''}`})}S.timer=null;save();return s}
 function complete(at){const t=T();if(!t)return;if(sheetOpen())closeSheet();const sw=isSW(t),fm=sw?Math.min(t.planned,elapsed(t)):t.planned,end=sw&&at?at:endAt(t);const ctx=preCtx();const s=record(t,'done',end,fm);const rw=sessionRewards(s,ctx);newTreeId=s.id;hideFocus();Snd.play('done');buzz([30,60,30]);notify(s);showResult(s,rw)}
 function fail(reason,at){const t=T();if(!t)return;const fm=Math.min(t.planned,Math.max(0,(at??Date.now())-t.start-t.pausedTotal));const s=record(t,'dead',at??Date.now(),fm,reason);hideFocus();Snd.play('fail');buzz(60);showResult(s)}
@@ -266,7 +286,7 @@ $('#land').onclick=e=>{const g=e.target.closest('[data-id]');if(g){buzz(6);sessi
 $('#fDead').addEventListener('click',e=>{const g=e.target.closest('.deadRow [data-id]');if(g)sessionSheet(g.dataset.id)});
 function sessionSheet(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;const sp=SP[s.sp],ok=s.status==='done';
   openSheet(`<div style="display:flex;gap:14px;align-items:center"><div style="width:90px;height:100px;flex:none">${treeSVG(s.sp,ok?4:3,!ok,'',s.rare)}</div><div><h3>${s.rare?RARE[s.rare].name+' ':''}${esc(sp.name)}</h3><div class="muted" style="font-weight:800">${ok?'Grown successfully':'Withered'}</div></div></div>
-  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Mode</span><b>${s.manual?'Added by hand':s.mode==='sw'?'Stopwatch':'Timer · '+dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagFill(s)};margin-right:6px"></span>${esc(tagNames(s))}</b><span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Used another app':'Gave up'}</b>`}</div><div class="btns"><button class="b2" id="sEdit">Edit</button><button class="b1" data-x>Close</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#sEdit').onclick=()=>editSession(id)})}
+  <div class="kv"><span>Date</span><b>${fmtD(s.start,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span>Time</span><b>${fmtT(s.start)} – ${fmtT(s.end)}</b><span>Mode</span><b>${s.manual?'Added by hand':s.mode==='sw'?'Stopwatch':'Timer · '+dur(s.planned)}</b><span>Focused</span><b>${clock(s.focusMs)}</b><span>Tag</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tagFill(s)};margin-right:6px"></span>${esc(tagNames(s))}</b>${s.parts?Object.entries(tagMs(s.parts)).map(([n,v])=>`<span>${esc(n)}</span><b>${clock(v)}</b>`).join(''):''}<span>Coins</span><b>${s.coins?'+'+s.coins:'0'}</b>${ok?'':`<span>Reason</span><b>${s.reason==='left'?'Used another app':'Gave up'}</b>`}</div><div class="btns"><button class="b2" id="sEdit">Edit</button><button class="b1" data-x>Close</button></div>`,el=>{el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#sEdit').onclick=()=>editSession(id)})}
 
 // Log something done away from the timer. Same time, tree and coins as a live session, but no chest, rare tree or combo
 function addSession(){const now=Date.now(),day=F.kind==='day'?addDays(sod(now),F.off):sod(now),m0=Math.min(180,S.lastMin),st=new Date(now-m0*MIN),iso=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
@@ -295,14 +315,16 @@ function editSession(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;cons
   const refund=n=>{const a=Math.min(n,S.coins);if(a>0){S.coins-=a;S.tx.unshift({t:Date.now(),a:-a,l:'Session corrected'})}};
   const finish=m=>{save();closeSheet();RENDER[cur]();setCoins();toast(m)};
   openSheet(`<h3>Edit session</h3><p class="muted small">${fmtD(s.start,{weekday:'long',day:'numeric',month:'long'})}, ${fmtT(s.start)}</p>
-   <label class="fl">Tag<select class="field" id="eTag">${tags.map(t=>`<option ${t===s.tag?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
-   <label class="fl">At the same time<select class="field" id="eTag2"><option value="">Nothing else</option>${tags.map(t=>`<option value="${esc(t)}" ${t===s.tag2?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
+   ${partsOf(s).map(p=>`${s.parts?`<p class="partH">${fmtT(p.start)} – ${fmtT(p.end)}</p>`:''}<label class="fl">Tag<select class="field eTag">${tags.map(t=>`<option ${t===p.tag?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
+   <label class="fl">At the same time<select class="field eTag2"><option value="">Nothing else</option>${tags.map(t=>`<option value="${esc(t)}" ${t===p.tag2?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
    ${ok?`<label class="fl">Minutes focused<input class="field" id="eMin" type="number" inputmode="numeric" min="1" max="${max}" value="${max}"></label><p class="muted small">Forgot to stop? Enter the time you really did. You can shorten a session but not lengthen it, and its coins adjust to match.</p>`:''}
    <div class="btns"><button class="b2" data-x>Cancel</button><button class="b1" id="eOk">Save</button></div><button class="delLink" id="eDel">Delete session</button>`,el=>{
    el.querySelector('[data-x]').onclick=closeSheet;
    el.querySelector('#eOk').onclick=()=>{if(ok){const m=Math.round(+el.querySelector('#eMin').value);if(!(m>=1&&m<=max))return toast(`Enter 1 to ${max} minutes`);
       if(m<max){const c=Math.floor(coinsFor(m)*(s.combo?1.5:1));s.end=s.start+Math.round((s.end-s.start)*m*MIN/s.focusMs);s.focusMs=m*MIN;s.planned=m;if(c<s.coins){refund(s.coins-c);s.coins=c}}}
-     s.tag=el.querySelector('#eTag').value;const t2=el.querySelector('#eTag2').value;s.tag2=t2===s.tag?'':t2;s.at=Date.now();finish('Session updated')};
+     const T1=el.querySelectorAll('.eTag'),T2=el.querySelectorAll('.eTag2');partsOf(s).forEach((p,i)=>{p.tag=T1[i].value;p.tag2=T2[i].value===p.tag?'':T2[i].value});
+     if(s.parts){let left=s.focusMs;const ps=[];s.parts.forEach(p=>{if(left<=0)return;if(p.focusMs>left){p.end=p.start+Math.round((p.end-p.start)*left/p.focusMs);p.focusMs=left}left-=p.focusMs;ps.push(p)});setParts(s,ps);s.end=ps[ps.length-1].end}
+     s.at=Date.now();finish('Session updated')};
    el.querySelector('#eDel').onclick=async()=>{const y=await ask({title:'Delete this session?',body:`It will be removed from your forest and statistics${s.coins?`, along with the ${s.coins} coins it earned`:''}.`,ok:'Delete',danger:true});
      if(y){S.sessions=S.sessions.filter(x=>x.id!==id);S.gone[id]=Date.now();refund(s.coins||0);finish('Session deleted')}}})}
 
@@ -316,7 +338,7 @@ function buckets(r,kind){const b=[];let t=r.a;
   if(kind==='day')for(let h=0;h<24;h++)b.push({a:r.a+h*3600000,b:r.a+(h+1)*3600000,l:h%6===0?pad(h):''});
   else if(kind==='year')for(let m=0;m<12;m++)b.push({a:som(r.a,m),b:som(r.a,m+1),l:fmtD(som(r.a,m),{month:'narrow'})});
   else while(t<r.b){const n=addDays(t,1),d=new Date(t);b.push({a:t,b:n,l:kind==='week'?fmtD(t,{weekday:'narrow'}):(d.getDate()===1||d.getDate()%5===0?String(d.getDate()):'')});t=n}
-  const ok=done();b.forEach(k=>{k.v=0;k.n=0;k.tags={};ok.forEach(s=>{const o=ovl(s,k.a,k.b);if(o>0){k.v+=o/MIN;k.n++;tagsOf(s).forEach(n=>k.tags[n]=(k.tags[n]||0)+o/MIN)}})});return b}
+  const ok=done();b.forEach(k=>{k.v=0;k.n=0;k.tags={};ok.forEach(s=>{const o=ovl(s,k.a,k.b);if(o>0){k.v+=o/MIN;k.n++;partsOf(s).forEach(p=>{const q=ovl(p,k.a,k.b);if(q>0)tagsOf(p).forEach(n=>k.tags[n]=(k.tags[n]||0)+q/MIN)})}})});return b}
 function sumMin(r){return done().filter(s=>inR(s,r)).reduce((a,s)=>a+s.focusMs,0)/MIN}
 function delta(c,p){if(!p&&!c)return '';if(!p)return '<i class="up">New</i>';const d=Math.round((c-p)/p*100);return d===0?'<i>Same as before</i>':`<i class="${d>0?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(d)}% vs previous</i>`}
 let chartData=[];
@@ -326,9 +348,9 @@ function renderStats(){document.querySelectorAll('#sSeg button').forEach(b=>b.cl
   const pok=done().filter(s=>inR(s,pr)).length;const rate=inr.length?Math.round(ok.length/inr.length*100):0;
   $('#sKpi').innerHTML=`<div class="kpi"><b>${dur(m)}</b><span>Focus time</span><br>${delta(m,pm)}</div><div class="kpi"><b>${ok.length}</b><span>Trees planted</span><br>${delta(ok.length,pok)}</div><div class="kpi"><b>${inr.length?rate+'%':'–'}</b><span>Success rate</span><br><i>${ok.length} grown · ${bad} withered</i></div><div class="kpi"><b>${ok.reduce((a,s)=>a+s.coins,0)}</b><span>Coins earned</span><br><i>${inr.length} session${inr.length===1?'':'s'}</i></div>`;
   chartData=buckets(r,ST.kind);chartSel=null;drawChart();
-  const by=(key,lab,col)=>{const mp={};ok.forEach(s=>(key==='tag'?tagsOf(s):[s[key]]).forEach(k=>mp[k]=(mp[k]||0)+s.focusMs/MIN));const e=Object.entries(mp).sort((a,b)=>b[1]-a[1]);if(!e.length)return '<div class="empty">No completed sessions in this period.</div>';const mx=e[0][1];
+  const by=(key,lab,col)=>{const mp={};ok.flatMap(s=>key==='tag'?partsOf(s):[s]).forEach(s=>(key==='tag'?tagsOf(s):[s[key]]).forEach(k=>mp[k]=(mp[k]||0)+s.focusMs/MIN));const e=Object.entries(mp).sort((a,b)=>b[1]-a[1]);if(!e.length)return '<div class="empty">No completed sessions in this period.</div>';const mx=e[0][1];
     return e.map(([k,v])=>`<div class="hbar"><span class="lab">${esc(lab(k))}</span><div class="tr"><div style="width:${v/mx*100}%;background:${col(k)}"></div></div><span class="v">${dur(v)}</span></div>`).join('')};
-  $('#sTags').innerHTML=by('tag',k=>k,k=>tagColor(k))+(ok.some(s=>s.tag2)?'<p class="hint">Sessions with two tags count in full for both</p>':'');$('#sTrees').innerHTML=by('sp',k=>(SP[k]||SP.oak).name,k=>(SP[k]||SP.oak).leaf2);
+  $('#sTags').innerHTML=by('tag',k=>k,k=>tagColor(k))+(ok.some(s=>partsOf(s).some(p=>p.tag2))?'<p class="hint">Sessions with two tags count in full for both</p>':'');$('#sTrees').innerHTML=by('sp',k=>(SP[k]||SP.oak).name,k=>(SP[k]||SP.oak).leaf2);
   renderCal();renderCompare();renderGoalStats();
   const all=S.sessions,okA=done(),tot=okA.reduce((a,s)=>a+s.focusMs,0)/MIN;const days={};okA.forEach(s=>{const d=sod(s.start);days[d]=(days[d]||0)+s.focusMs/MIN});
   const best=Object.entries(days).sort((a,b)=>b[1]-a[1])[0];let streak=0,d=sod(Date.now());if(!days[d])d=addDays(d,-1);while(days[d]){streak++;d=addDays(d,-1)}
@@ -353,7 +375,7 @@ function drawChart(){const W=chartEl.clientWidth,H=chartEl.clientHeight;if(!W)re
 chartEl.addEventListener('click',e=>{const h=e.target.closest('[data-i]');const i=h?+h.dataset.i:null;chartSel=(i===null||i===chartSel)?null:i;if(chartSel!=null)buzz(5);drawChart()});
 const chartRO=new ResizeObserver(drawChart);chartRO.observe(chartEl);
 // ================= compare (week vs week / month vs month) =================
-function tagMin(a,b,tag){let m=0;if(b<=a)return 0;done().forEach(s=>{if(tag!=='all'&&!hasTag(s,tag))return;m+=ovl(s,a,b)});return m/MIN}
+function tagMin(a,b,tag){let m=0;if(b<=a)return 0;done().forEach(s=>(tag==='all'?[s]:tagParts(s,tag)).forEach(p=>m+=ovl(p,a,b)));return m/MIN}
 const pStart=(unit,off)=>unit==='day'?addDays(sod(Date.now()),off):unit==='week'?addDays(sow(Date.now()),off*7):som(Date.now(),off);
 const shortDur=v=>v>=60?(v/60).toFixed(v>=600?0:1).replace(/\.0$/,'')+'h':Math.round(v)+'m';
 let CMP=null;

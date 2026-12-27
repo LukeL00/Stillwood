@@ -7,7 +7,7 @@ const cap1=s=>s[0].toUpperCase()+s.slice(1);
 
 // ---- goal + streak ----
 function goalTag(){if(S.goal.tag==null)S.goal.tag=done().some(s=>s.tag==='Study')?'Study':'all';return S.goal.tag}
-function dayTotals(tag){const m={};done().forEach(s=>{if(tag&&tag!=='all'&&!hasTag(s,tag))return;let a=s.start;while(a<s.end){const d=sod(a),nb=Math.min(s.end,addDays(d,1));m[d]=(m[d]||0)+ovl(s,a,nb)/MIN;a=nb}});return m}
+function dayTotals(tag){const m={};done().flatMap(s=>tag&&tag!=='all'?tagParts(s,tag):[s]).forEach(s=>{let a=s.start;while(a<s.end){const d=sod(a),nb=Math.min(s.end,addDays(d,1));m[d]=(m[d]||0)+ovl(s,a,nb)/MIN;a=nb}});return m}
 // S.goal.h = [[dayStart, minutes, tag], ...]: each change is dated, so past days keep the goal and tag they had at the time
 function mainGoalOn(day){const h=S.goal.h||[];let e=h[0];h.forEach(x=>{if(x[0]<=day)e=x});return e?{min:e[1],tag:e[2]}:{min:S.goal.min,tag:goalTag()}}
 function setMainGoal(min,tag){const g=S.goal,d=sod(Date.now());min=Math.min(600,Math.max(15,min));
@@ -132,7 +132,7 @@ function biomeBack(W,N,th,side,tsz){const b=curBiome(),cy=N*th/2;
 function recapData(ws){const we=addDays(ws,7),pw=addDays(ws,-7),inW=s=>s.start>=ws&&s.start<we;const all=S.sessions.filter(inW),ok=all.filter(s=>s.status==='done');
   const mins=ok.reduce((a,s)=>a+s.focusMs,0)/MIN,prev=done().filter(s=>s.start>=pw&&s.start<ws).reduce((a,s)=>a+s.focusMs,0)/MIN;
   const dm={};ok.forEach(s=>{const d=sod(s.start);dm[d]=(dm[d]||0)+s.focusMs/MIN});const bd=Object.entries(dm).sort((a,b)=>b[1]-a[1])[0];
-  const tm={};ok.forEach(s=>tagsOf(s).forEach(n=>tm[n]=(tm[n]||0)+s.focusMs/MIN));const tt=Object.entries(tm).sort((a,b)=>b[1]-a[1])[0];
+  const tm={};ok.flatMap(partsOf).forEach(s=>tagsOf(s).forEach(n=>tm[n]=(tm[n]||0)+s.focusMs/MIN));const tt=Object.entries(tm).sort((a,b)=>b[1]-a[1])[0];
   const met=goalMet();let gd=0;for(let d=ws;d<we&&d<=Date.now();d=addDays(d,1))if(met(d))gd++;
   return {ws,we,mins,prev,ok,dead:all.length-ok.length,best:bd,top:tt,goalDays:gd,rares:ok.filter(s=>s.rare).length,longest:Math.max(0,...ok.map(s=>s.focusMs))/MIN}}
 function recapSheet(ws){const draw=el=>{const r=recapData(ws),ch=r.prev?Math.round((r.mins-r.prev)/r.prev*100):null,isCur=ws===sow(Date.now());

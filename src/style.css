@@ -383,3 +383,6 @@ main{overflow:clip}
 .tagList2{display:flex;flex-wrap:wrap;gap:8px}
 #tagPill{min-width:0;max-width:calc(100% - 110px)}#tagName,.tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tagPill .dot,#fTag .dot{flex:none}#tagPill .noph{margin-left:0}
 .focusTop{gap:8px}.focusTop>*{flex:none}#fTag{flex:0 1 auto;min-width:0}
+#fTag .swI{display:inline-flex;flex:none;opacity:.7}#fTag .swI svg{width:14px;height:14px;transform:rotate(90deg)}
+.partH{font-weight:800;margin:18px 0 -4px}
+#swOk:disabled{opacity:.45}
