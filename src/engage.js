@@ -37,7 +37,7 @@ function renderBanner(si){const el=$('#homeBanner');if(!el)return;si=si||streakI
   if(cl)h=`<div class="hb combo"><span><b>1.5× coins</b> if you start in the next ${clock(cl)}</span></div>`;
   else if(tagsOf(S).some(tagFree))h=`<div class="hb">${NOPHONE}<span>Screen-free: other apps wither your tree</span></div>`;
   else if(si.cur>0&&!si.metToday&&now.getHours()>=17)h=`<div class="hb risk">${FLAME}<span><b>${dur(Math.max(1,S.goal.min-si.todayMin))}</b> to go to keep your ${si.cur}-day streak</span></div>`;
-  else if(S.chestDay!==sod(Date.now())&&!goalTags().length)h=`<div class="hb chest">${CHEST_SVG}<span>Focus for 10 minutes to open today’s chest</span></div>`;
+  else if(S.chestDay!==sod(Date.now())&&!goalTags().length&&!wGoalTags().length)h=`<div class="hb chest">${CHEST_SVG}<span>Focus for 10 minutes to open today’s chest</span></div>`;
   if(el._last!==h){el._last=h;el.innerHTML=h}}
 const CHEST_SVG='<svg viewBox="0 0 24 24" class="chestI" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2" fill="#b7793e"/><path d="M3 11a9 5 0 0 1 18 0v1H3z" fill="#d08c4a"/><rect x="3" y="12" width="18" height="2" fill="#f2c94c"/><rect x="10.5" y="11" width="3" height="5" rx="1" fill="#f2c94c"/></svg>';
 let bn=0;setInterval(()=>{if(cur==='home'&&!T()&&!document.hidden&&(comboLeft()||$('.hb.combo')||++bn%30===0))renderBanner()},1000);
@@ -46,9 +46,9 @@ function goalSheet(){const tags=[...new Set([...S.tags.map(t=>t.n),...done().fla
    <div class="rowi" style="padding:0"><span class="lbl">Counts</span><select class="sel" id="gTag"><option value="all">All tags</option>${tags.map(t=>`<option value="${esc(t)}" ${t===goalTag()?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
    <div class="grid3" style="margin-top:12px"><div class="kpi sm"><b>${si.cur}</b><span>Current streak</span></div><div class="kpi sm"><b>${si.best}</b><span>Best streak</span></div><div class="kpi sm"><b>${S.freezes}/${FREEZE_MAX}</b><span>Freezes</span></div></div>
    <p class="muted small">Hit your goal on consecutive days to build a streak. A streak freeze covers one missed day automatically. Changing your goal counts from today, so past days stay as they were.</p>
-   <h2 style="margin:18px 0 2px">Goals for each tag</h2><p class="muted small">Set a daily goal for anything you want to keep up with. These don’t affect your streak.</p>${tagGoalRows()}`};
+   <h2 style="margin:18px 0 2px">Goals for each tag</h2><p class="muted small">Set a daily goal, a weekly goal or both. Weeks run Monday to Sunday. These don’t affect your streak.</p>${tagGoalRows()}`};
   openSheet(`<h3>Daily goals</h3><div id="gBody"></div><div class="btns"><button class="b2" id="gShop">Get freezes</button><button class="b1" data-x>Done</button></div>`,el=>{draw(el);
-   el.addEventListener('click',e=>{const tb=e.target.closest('[data-tgs]');if(tb){const t=S.tags[+tb.dataset.i];setTagGoal(t,goalNow(t)+ +tb.dataset.tgs);buzz(5);draw(el);return}const b=e.target.closest('[data-gs]');if(b){setMainGoal(S.goal.min+ +b.dataset.gs,goalTag());buzz(5);draw(el)}});
+   el.addEventListener('click',e=>{const tb=e.target.closest('[data-tgs]');const pb=e.target.closest('[data-per]');if(pb){gPer=pb.dataset.per;buzz(5);draw(el);return}if(tb){const t=S.tags[+tb.dataset.i];if(gPer==='week')setWeekGoal(t,wGoalNow(t)+ +tb.dataset.tgs);else setTagGoal(t,goalNow(t)+ +tb.dataset.tgs);buzz(5);draw(el);return}const b=e.target.closest('[data-gs]');if(b){setMainGoal(S.goal.min+ +b.dataset.gs,goalTag());buzz(5);draw(el)}});
    el.addEventListener('change',e=>{if(e.target.id==='gTag'){setMainGoal(S.goal.min,e.target.value);draw(el)}});
    el.querySelector('#gShop').onclick=()=>{closeSheet();shopTab='boost';go('shop')};el.querySelector('[data-x]').onclick=closeSheet},()=>RENDER[cur]())}
 $('#homeHead').addEventListener('click',e=>{if(e.target.closest('#goalBtn')||e.target.closest('#streakBtn')){buzz(6);goalSheet()}});
@@ -73,12 +73,12 @@ function sessionRewards(s,ctx){const ex=[];let bonus=0;const min=s.focusMs/MIN;
   const wm=weekTotals(),wk=sow(Date.now()),wT=wm[wk]||0,wOther=Math.max(0,...Object.entries(wm).filter(([k])=>+k!==wk).map(([,v])=>v));
   if(wOther>0&&wT>wOther&&wT-min<=wOther)ex.push({c:'pb',t:`New best week: ${dur(wT)}`});
   if(ctx.longestBefore>0&&s.focusMs>ctx.longestBefore)ex.push({c:'pb',t:`Longest session yet: ${dur(min)}`});
-  tagsOf(s).forEach(n=>{const gt=S.tags.find(t=>t.n===n),gm=gt?goalNow(gt):0;if(gm&&(ctx.tagMin[n]||0)<gm&&todayMin(n)>=gm)ex.push({c:'goal',t:`${n} goal done for today`})});
+  tagsOf(s).forEach(n=>{const gt=S.tags.find(t=>t.n===n),gm=gt?goalNow(gt):0;if(gm&&(ctx.tagMin[n]||0)<gm&&todayMin(n)>=gm)ex.push({c:'goal',t:`${n} goal done for today`});const wg=gt?wGoalNow(gt):0;if(wg&&(ctx.weekMin[n]||0)<wg&&weekMin(n)>=wg)ex.push({c:'goal',t:`${n} goal done for the week`})});
   const si=streakInfo();if(si.metToday&&!ctx.metBefore)ex.push({c:'goal',t:`Daily goal reached · ${si.cur}-day streak`});
   const lv=levelFor(totalHours());if(lv>ctx.levelBefore)ex.push({c:'gold',t:`Forest level ${lv+1}: ${LEVELS[lv].n} unlocked!`});
   const got=checkAch(true);got.forEach(a=>{bonus+=a.r;ex.push({c:'ach',t:`Award: ${a.n} +${a.r}`})});
   save();return {ex,bonus}}
-function preCtx(){return {longestBefore:Math.max(0,...done().map(s=>s.focusMs)),metBefore:streakInfo().metToday,tagMin:Object.fromEntries(goalTags().map(t=>[t.n,todayMin(t.n)])),levelBefore:levelFor(totalHours())}}
+function preCtx(){return {longestBefore:Math.max(0,...done().map(s=>s.focusMs)),metBefore:streakInfo().metToday,weekMin:Object.fromEntries(wGoalTags().map(t=>[t.n,weekMin(t.n)])),tagMin:Object.fromEntries(goalTags().map(t=>[t.n,todayMin(t.n)])),levelBefore:levelFor(totalHours())}}
 
 // ---- achievements ----
 function achStats(){const ok=done(),dm=dayTotals('all'),wm=weekTotals(),cd={};ok.forEach(s=>{if(s.combo){const d=sod(s.start);cd[d]=(cd[d]||0)+1}});

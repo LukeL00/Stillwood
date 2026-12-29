@@ -34,7 +34,7 @@ Once it's installed, Stillwood opens full screen and works offline.
 - Add a session by hand (Forest → Add session) for things done away from your phone, such as swimming. It earns normal coins, but no chest, rare tree or combo
 - Switch tags while the timer runs: tap the tag at the top to turn one off or swap it for another. Each tag only gets the time it was on
 - Two tags at once, for things like listening to a language while exercising: each tag gets the full time, totals, coins and streaks count it once
-- Daily goals for individual tags, shown on the timer screen, with a 7-day record in Stats. Changing a goal never re-judges past days
+- Daily and weekly goals for individual tags, shown on the timer screen, with a 7-day and 5-week record in Stats. Changing a goal never re-judges past days
 - Screen-free tags: lock your phone or stay in Stillwood, but using another app for more than 15 seconds withers the tree. Uses Chrome's idle detection to tell a locked phone from another app, and asks you when it can't tell
 - Statistics: period totals and trends, bar charts, tag and tree breakdowns, calendar history, all-time records
 - Tags with colours you choose (16 swatches or any custom colour); new tags pick an unused colour

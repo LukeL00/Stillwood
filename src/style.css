@@ -386,3 +386,7 @@ main{overflow:clip}
 #fTag .swI{display:inline-flex;flex:none;opacity:.7}#fTag .swI svg{width:14px;height:14px;transform:rotate(90deg)}
 .partH{font-weight:800;margin:18px 0 -4px}
 #swOk:disabled{opacity:.45}
+
+/* weekly tag goals */
+.tg.wk{flex-basis:136px}.tgT em{font-style:normal;font-size:11px;font-weight:800;padding:1px 6px;margin-left:6px;border-radius:6px;background:rgba(255,255,255,.2)}
+.gsW{grid-template-columns:minmax(0,1fr) repeat(5,34px)}.gsW .gsD{justify-self:center}.gsL{text-align:left}
