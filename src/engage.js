@@ -27,8 +27,10 @@ function settleStreak(){const today=sod(Date.now()),y=addDays(today,-1),keys=Obj
   for(;d<=y;d=addDays(d,1)){if(met(d)||fz.has(d))continue;if(S.freezes>0&&alive(d)){S.freezes--;S.frozen.push(d);fz.add(d);used++}}
   S.settled=y;save();if(used)setTimeout(()=>toast(used>1?`${used} streak freezes used. Your streak is safe`:'A streak freeze kept your streak alive'),900)}
 function goalRing(frac){const r=15,C=2*Math.PI*r;return `<svg viewBox="0 0 36 36" class="gRing"><circle cx="18" cy="18" r="${r}" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="5"/><circle cx="18" cy="18" r="${r}" fill="none" stroke="${frac>=1?'#ffd166':'#fff'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-Math.min(1,frac))}" transform="rotate(-90 18 18)"/>${frac>=1?'<path d="M12 18.5l4 4 8-8" stroke="#ffd166" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>':''}</svg>`}
+let goalWas=null;
 function renderGoalStrip(){const si=streakInfo(),g=S.goal.min,tg=goalTag(),f=si.todayMin/g;
   $('#homeHead').innerHTML=`<button class="goalBtn" id="goalBtn" aria-label="Daily goal">${goalRing(f)}<span><b>${si.metToday?'Goal reached':`${dur(si.todayMin)} of ${dur(g)}`}</b><small>${si.metToday?`${dur(si.todayMin)} today`:'Daily goal'}${tg!=='all'?' · '+esc(tg):''}</small></span></button><button class="streakBtn ${si.cur?'':'cold'}" id="streakBtn" aria-label="Streak">${FLAME}<b>${si.cur}</b></button>`;
+  if(goalWas===false&&si.metToday)setTimeout(()=>{fx.tick('#goalBtn .gRing','#f2b53a');fx.glow('#goalBtn','#ffe08a')},500);goalWas=si.metToday;
   renderTagGoals();  renderBanner(si)}
 function comboLeft(){const last=done().filter(s=>!s.manual).slice(-1)[0];if(!last||last.focusMs<10*MIN)return 0;const r=last.end+COMBO_MS-Date.now();return r>0?r:0}
 function renderBanner(si){const el=$('#homeBanner');if(!el)return;si=si||streakInfo();const now=new Date(),cl=comboLeft();let h='';

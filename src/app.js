@@ -76,22 +76,19 @@ const Snd={ctx:null,amb:null,
 function buzz(p=12){if(S.settings.haptics&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
 let sheetCancel=null;
-function openSheet(html,mount,onCancel){const old=$('#sheet'),sh=old.cloneNode(false);sh.style.transform='';old.replaceWith(sh);void sh.offsetWidth;sh.innerHTML='<div class="grabZone"><div class="grab"></div></div>'+html;dragSheet(sh);sheetCancel=onCancel||null;$('#scrim').classList.add('on');sh.classList.add('on');sh.scrollTop=0;mount&&mount(sh)}
-function dragSheet(sh){const z=sh.querySelector('.grabZone');let y0=null,dy=0;z.addEventListener('pointerdown',e=>{y0=e.clientY;dy=0;try{z.setPointerCapture(e.pointerId)}catch(_){}sh.style.transition='none'});
-  z.addEventListener('pointermove',e=>{if(y0==null)return;dy=Math.max(0,e.clientY-y0);sh.style.transform=`translateY(${dy}px)`});
-  const end=()=>{if(y0==null)return;y0=null;sh.style.transition='';sh.style.transform='';if(dy>70)closeSheet()};z.addEventListener('pointerup',end);z.addEventListener('pointercancel',end)}
+function openSheet(html,mount,onCancel){const old=$('#sheet'),sh=old.cloneNode(false);sh.style.transform='';old.replaceWith(sh);void sh.offsetWidth;sh.innerHTML='<div class="grabZone"><div class="grab"></div></div>'+html;dragSheet(sh);sheetCancel=onCancel||null;$('#scrim').classList.add('on');sh.classList.add('on');sh.scrollTop=0;mount&&mount(sh);fx.open(sh,{settle:'none',stagger:':scope>*:not(.grabZone),.pickGrid>*,.txl>li,.stages>*,.achList>li,.biomes>*'})}
+function dragSheet(sh){fx.swipe(sh,sh.querySelector('.grabZone'),()=>closeSheet(true))}
 const sheetOpen=()=>$('#sheet').classList.contains('on');
-function closeSheet(){$('#scrim').classList.remove('on');$('#sheet').classList.remove('on');const c=sheetCancel;sheetCancel=null;c&&c()}
+function closeSheet(swiped){if(swiped!==true&&sheetOpen())fx.close('#sheet');$('#scrim').classList.remove('on');$('#sheet').classList.remove('on');const c=sheetCancel;sheetCancel=null;c&&c()}
 $('#scrim').onclick=closeSheet;
 function ask({title,body,ok='OK',danger=false,cancel='Cancel'}){return new Promise(res=>{openSheet(`<h3>${title}</h3><p class="muted">${body}</p><div class="btns"><button class="b2" data-x>${cancel}</button><button class="${danger?'b3':'b1'}" data-ok>${ok}</button></div>`,el=>{el.querySelector('[data-x]').onclick=()=>closeSheet();el.querySelector('[data-ok]').onclick=()=>{sheetCancel=null;closeSheet();res(true)}},()=>res(false))})}
 function leaves(n=26,cols=['#8fd07a','#5fae5a','#ffd166','#f3a7bf']){if(FESTIVE)cols=['#ffffff','#d94152','#f2c94c','#e8f3f8','#8fd07a'];for(let i=0;i<n;i++){const l=document.createElement('div');l.className='leaf';l.style.left=Math.random()*100+'vw';l.style.setProperty('--dx',(Math.random()*120-60)+'px');l.style.setProperty('--r',(Math.random()*720-360)+'deg');l.style.animationDuration=(1.8+Math.random()*1.6)+'s';l.style.animationDelay=Math.random()*.6+'s';l.innerHTML=`<svg viewBox="0 0 20 20"><path d="M10 1C4 6 3 13 10 19C17 13 16 6 10 1Z" fill="${cols[i%cols.length]}"/></svg>`;document.body.appendChild(l);setTimeout(()=>l.remove(),4200)}}
 function sw(on){return `<span class="sw ${on?'on':''}"></span>`}
 const COIN=COIN_SVG;
 function setCoins(animateFrom){const els=[$('#coinVal'),$('#fCoins')];const to=S.coins;const sh=$('#shopCoins');
-  if(animateFrom==null||animateFrom===to){els.forEach(e=>e.textContent=to);if(sh)sh.innerHTML=COIN+`<span>${to}</span>`;return}
+  if(animateFrom==null||animateFrom===to||fx.ok()){els.forEach(e=>e.textContent=to);if(sh)sh.innerHTML=COIN+`<span>${to}</span>`;return}
   const t0=performance.now(),D=900;const step=now=>{const p=Math.min(1,(now-t0)/D),v=Math.round(animateFrom+(to-animateFrom)*(1-(1-p)**3));els.forEach(e=>e.textContent=v);if(sh)sh.innerHTML=COIN+`<span>${v}</span>`;if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
-function flyCoins(fromEl,toEl,n=8){const a=fromEl.getBoundingClientRect(),b=toEl.getBoundingClientRect();for(let i=0;i<n;i++){const c=document.createElement('div');c.className='flyCoin';c.innerHTML=COIN;c.style.left=(a.left+a.width/2-11+(Math.random()*40-20))+'px';c.style.top=(a.top+a.height/2-11)+'px';document.body.appendChild(c);setTimeout(()=>{c.style.transform=`translate(${b.left+b.width/2-(a.left+a.width/2)}px,${b.top+b.height/2-(a.top+a.height/2)}px) scale(.7)`;c.style.opacity='.2'},30+i*70);setTimeout(()=>c.remove(),1000+i*70)}
-  setTimeout(()=>{toEl.classList.remove('bump');void toEl.offsetWidth;toEl.classList.add('bump');Snd.play('coin')},700)}
+function flyCoins(fromEl,toEl,n=8){if(!fx.ok()){Snd.play('coin');return}setTimeout(()=>Snd.play('coin'),700);fx.arc(fromEl,toEl,COIN,{n,size:22,lift:40})}
 function festiveNow(){const f=S.settings.festive||'auto';if(f!=='auto')return f==='on';const d=new Date(),m=d.getMonth();return m===11||(m===0&&d.getDate()<=6)}
 function setSnow(on){document.querySelectorAll('.snow').forEach(e=>e.remove());if(!on)return;['#v-home','#focus'].forEach(h=>{const host=$(h),sn=document.createElement('div');sn.className='snow';sn.setAttribute('aria-hidden','true');let s='';for(let i=0;i<34;i++){const z=2+Math.random()*5;s+=`<i style="left:${(Math.random()*100).toFixed(1)}%;width:${z.toFixed(1)}px;height:${z.toFixed(1)}px;opacity:${(.45+Math.random()*.5).toFixed(2)};animation-duration:${(8+Math.random()*9).toFixed(1)}s;animation-delay:-${(Math.random()*16).toFixed(1)}s;--sx:${(Math.random()*50-25).toFixed(0)}px"></i>`}sn.innerHTML=s;host.prepend(sn)})}
 function setBar(){const cs=getComputedStyle(document.body),v=n=>cs.getPropertyValue(n).trim();let c;if($('#result').classList.contains('fail')&&$('#result').classList.contains('on'))c='#8f8a78';else if(T()||cur==='home'||$('#result').classList.contains('on'))c=v('--field1');else if(cur==='forest'){const m=getComputedStyle($('#v-forest')).backgroundImage.match(/rgba?\([^)]+\)/);c=m?m[0]:v('--card')}else c=v('--card');const el=document.querySelector('meta[name=theme-color]');if(c&&el.content!==c)el.content=c}
@@ -117,7 +114,14 @@ $('#tabs').innerHTML=TABS.map(([id,l,ic])=>`<button class="tab" data-go="${id}" 
 $('#coinIcon').innerHTML=COIN;$('#fCoinIcon').innerHTML=COIN;
 let cur='home';
 const RENDER={home:()=>renderHome(),forest:()=>renderForest(),stats:()=>renderStats(),shop:()=>renderShop(),prefs:()=>renderSettings()};
-function go(v,push=true){if(!RENDER[v])v='home';cur=v;document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.dataset.go===v));RENDER[v]();setBar();if(push&&location.hash!=='#'+v){try{history.replaceState(history.state,'','#'+v)}catch(e){location.hash=v}}}
+const tabNo=v=>TABS.findIndex(t=>t[0]===v);
+function enterView(v,was){const d=Math.sign(tabNo(v)-tabNo(was)),el=$('#v-'+v);fx.out('#v-'+was,d);fx.view(el,d);
+  fx.stagger(v==='home'?[$('#homeHead'),...el.querySelectorAll('.tg'),$('#homeStage'),$('#modeSeg'),$('#homeTimer'),...el.querySelectorAll('.chip'),$('#plantBtn'),$('#miniGrove')]:el.querySelectorAll('.pad>*:not(.shopGrid),.shopGrid>*'),{y:16,gap:v==='home'?18:30,delay:40});
+  fx.squash(`.tab[data-go=${v}] svg`);if(v==='forest')growForest(160)}
+const growForest=(delay=0)=>fx.stagger('#land .t,#land .dc',{y:0,scale:.2,spring:true,gap:26,max:40,delay});
+function go(v,push=true){if(!RENDER[v])v='home';const was=cur;cur=v;document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.dataset.go===v));RENDER[v]();setBar();if(was!==v)enterView(v,was);if(push&&location.hash!=='#'+v){try{history.replaceState(history.state,'','#'+v)}catch(e){location.hash=v}}}
+fx.init({press:'button,.rowi,[data-id],.sel',seg:[['#modeSeg','button.on'],['#presets','.chip.on'],['#fSeg','button.on'],['#sSeg','button.on'],['#shopSeg','button.on'],['#themeSeg','button.on'],['#cmpUnit','button.on']],sw:[['.sw','.on',20]],
+  num:['#homeTimer',['#focusTimer',fx.jump],'#coinVal','#fCoins','#shopCoins span','#sKpi b','#cmp .cmpHead b','.stepper b','#sheet .kpi b'],morph:['#plantBtn','#pauseBtn','#giveBtn','#tagName','#swapHint','#fLabel','#sLabel','#cLabel','.goalBtn b','#fTag .tn'],icon:['#ambBtn']});
 $('#tabs').onclick=e=>{const b=e.target.closest('[data-go]');if(b){buzz(6);go(b.dataset.go)}};
 window.addEventListener('hashchange',()=>go(location.hash.slice(1)||'home',false));
 
@@ -151,7 +155,7 @@ function renderHome(){const sp=SP[S.selected]||SP.oak;$('#homeTree').innerHTML=t
 function renderMiniGrove(){const list=done().slice(-14);const W=400,H=70;let s=`<path d="M0 ${H} L0 46 Q100 26 200 40 T400 34 L400 ${H}Z" fill="rgba(255,255,255,.12)"/><path d="M0 ${H} L0 56 Q120 44 240 54 T400 50 L400 ${H}Z" fill="rgba(0,0,0,.08)"/>`;
   list.forEach((t,i)=>{const n=list.length,x=W/2+(i-(n-1)/2)*26+(i%2?6:-6),y=(i%2?38:44),h=i%2?30:36;s+=`<svg x="${x-h*.42}" y="${y-h*.9}" width="${h*.83}" height="${h}" viewBox="0 0 100 120">${treeG(t.sp,4,false,t.rare)}</svg>`});
   $('#miniGrove').innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax meet">${s}</svg>`}
-function renderTagPill(){$('#tagName').innerHTML=esc(tagNames(S));$('#tagPill .noph')?.remove();if(tagsOf(S).some(tagFree))$('#tagPill').insertAdjacentHTML('beforeend',NOPHONE);$('#tagPill').style.setProperty('--tagc',tagFill(S))}
+function renderTagPill(){$('#tagName').textContent=tagNames(S);$('#tagPill .noph')?.remove();if(tagsOf(S).some(tagFree))$('#tagPill').insertAdjacentHTML('beforeend',NOPHONE);$('#tagPill').style.setProperty('--tagc',tagFill(S))}
 $('#tagPill').onclick=()=>tagSheet();
 function tagSheet(){const draw=el=>{el.querySelector('.tagList').innerHTML=S.tags.map(t=>`<button class="tagBtn ${t.n===S.tag?'on':''}" data-t="${esc(t.n)}"><i style="background:${tcol(t)}"></i>${esc(t.n)}${t.free?NOPHONE:''}</button>`).join('');
     el.querySelector('.tagList2').innerHTML=S.tags.filter(t=>t.n!==S.tag).map(t=>`<button class="tagBtn ${t.n===S.tag2?'on':''}" data-t2="${esc(t.n)}" aria-pressed="${t.n===S.tag2}"><i style="background:${tcol(t)}"></i>${esc(t.n)}${t.free?NOPHONE:''}</button>`).join('');
@@ -175,7 +179,7 @@ function manageTags(){let open=null,newCol=freeColour();
   el.querySelector('[data-x]').onclick=()=>{closeSheet();if(cur==='prefs')renderSettings()}})}
 $('#treeTap').onclick=()=>speciesSheet();
 function speciesSheet(){openSheet(`<h3>Choose your tree</h3><div class="pickGrid">${SPECIES.map(s=>{const own=S.owned.includes(s.id);return `<button class="pick ${s.id===S.selected?'on':''} ${own?'':'lock'}" data-s="${s.id}"><div class="pv">${treeSVG(s.id,4,false)}</div>${s.name}${own?'':s.earn?'<div class="price" style="justify-content:center">Earn it</div>':`<div class="price" style="justify-content:center">${COIN}${s.price}</div>`}</button>`}).join('')}</div><p class="muted small" style="text-align:center;margin-top:12px">Locked trees can be bought in the Shop.</p>`,el=>{
-  el.querySelector('.pickGrid').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const id=b.dataset.s;if(!S.owned.includes(id)){closeSheet();go('shop');setTimeout(()=>treeDetail(id),350);return}S.selected=id;save();buzz(8);closeSheet();renderHome();const tb=$('#homeTree');tb.classList.remove('pop');void tb.offsetWidth;tb.classList.add('pop')}})}
+  el.querySelector('.pickGrid').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const id=b.dataset.s;if(!S.owned.includes(id)){closeSheet();go('shop');setTimeout(()=>treeDetail(id),350);return}S.selected=id;save();buzz(8);closeSheet();renderHome();fx.squash('#homeTree svg')}})}
 $('#coinPill').onclick=()=>txSheet();$('#shopCoins').onclick=()=>txSheet();
 function txSheet(){const earned=S.tx.filter(t=>t.a>0).reduce((a,t)=>a+t.a,0),spent=-S.tx.filter(t=>t.a<0).reduce((a,t)=>a+t.a,0);
   openSheet(`<h3>Coins</h3><div class="grid2"><div class="kpi"><b>${S.coins}</b><span>Balance</span></div><div class="kpi"><b>${earned}</b><span>Earned · ${spent} spent</span></div></div><p class="muted small">You earn 1 coin per minute of completed focus, plus a 20% bonus for sessions of 60 minutes or more.</p><h2 style="margin-top:14px">History</h2>${S.tx.length?`<ul class="txl">${S.tx.slice(0,100).map(t=>`<li><span>${esc(t.l)}<br><span class="muted small">${fmtD(t.t,{day:'numeric',month:'short'})} · ${fmtT(t.t)}</span></span><b class="${t.a>0?'pos':'neg'}">${t.a>0?'+':''}${t.a}</b></li>`).join('')}</ul>`:'<div class="empty">No transactions yet. Finish a session to earn your first coins.</div>'}<div class="btns"><button class="b1" data-x>Close</button></div>`,el=>el.querySelector('[data-x]').onclick=closeSheet)}
@@ -191,11 +195,14 @@ $('#plantBtn').onclick=async()=>{Snd.ac();if(T())return showFocus();
   Snd.play('plant');buzz(20);showFocus();Snd.ambient(S.settings.ambient);
   if(T().sf)await sfWatch(true);
   if(S.settings.notify&&'Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch(e){}}};
-function showFocus(){const t=T();if(!t)return;$('#focus').classList.add('on');$('#tabs').classList.add('hide');lastStage=-1;lastTick='';$('#fRing').innerHTML=ringSVG(0,false,true);setBar();
+function showFocus(){const t=T();if(!t)return;const entering=!$('#focus').classList.contains('on');$('#focus').classList.add('on');$('#tabs').classList.add('hide');lastStage=-1;lastTick='';$('#fRing').innerHTML=ringSVG(0,false,true);setBar();
   renderFTag();
   $('#pauseBtn').style.display=S.settings.allowPause?'':'none';$('#ambBtn').innerHTML=S.settings.ambient==='off'?I.mute:I.sound;
   const QL=FESTIVE?[...XQUOTES,...QUOTES]:QUOTES;let qi=Math.floor(Math.random()*QL.length);const q=$('#quote');q.textContent=QL[qi];clearInterval(quoteI);quoteI=setInterval(()=>{q.style.opacity=0;setTimeout(()=>{qi=(qi+1)%QL.length;q.textContent=QL[qi];q.style.opacity=1},500)},20000);
-  setCoins();tick();clearInterval(tickI);tickI=setInterval(tick,250);schedule()}
+  setCoins();tick();clearInterval(tickI);tickI=setInterval(tick,250);schedule();
+  if(entering){fx.from('#focusStage','#homeStage',{d:620});fx.from('#focusTimer','#homeTimer',{d:620});fx.stagger(['.focusTop','#quote','#focusMeta','#focus .row'].map(q=>$(q)),{delay:180,gap:70,y:22});
+    if(Date.now()-t.start<900){fx.a($('#focusTree svg'),[{opacity:0,scale:.2},{opacity:0,scale:.2,offset:.55},{opacity:1,scale:1}],{d:900,easing:fx.SP});fx.arc('#plantBtn','#focusTree',SEED,{size:26,lift:70,d:620,land:false}).then(()=>fx.squash('#focusStage .disc'))}}}
+const SEED='<svg viewBox="0 0 24 24"><path d="M12 2c6 5 7 13 0 20C5 15 6 7 12 2z" fill="#8a6643"/><path d="M12 5c2 4 2 9 0 14" stroke="#c9a071" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
 function renderFTag(){const t=T();if(t)$('#fTag').innerHTML=`<span class="dot" style="background:${tagFill(t)};width:10px;height:10px;border-radius:50%"></span><span class="tn">${esc(tagNames(t))}</span><span class="swI">${I.right}</span>`}
 // Switch tags without stopping. t.cuts = [{e:focused ms so far, w:clock time, tag, tag2}], one entry per stretch
 function timerParts(t,end,focusMs){const c=t.cuts||[];if(!c.length)return [];return c.map((k,i)=>{const n=c[i+1],a=Math.min(k.e,focusMs),b=n?Math.min(n.e,focusMs):focusMs;return {start:k.w,end:Math.min(end,n?n.w:end),focusMs:b-a,tag:k.tag,...(k.tag2?{tag2:k.tag2}:{})}}).filter(p=>p.focusMs>0&&p.end>p.start)}
@@ -215,12 +222,12 @@ function tick(){const t=T();if(!t)return;const sw=isSW(t),e=elapsed(t),p=Math.mi
   if(!t.pausedAt&&Date.now()>=endAt(t)){if(t.sfWait||(t.sf&&document.hidden&&!SF.lock))return;return complete()}
   const key=(sw?Math.floor(e/1000):Math.ceil((t.planned-e)/1000))+(t.pausedAt?'p':'');if(key===lastTick)return;lastTick=key;
   $('#focusTimer').textContent=sw?clock(Math.floor(e/1000)*1000):clock(t.planned-e);$('#fRing').lastElementChild.style.strokeDashoffset=2*Math.PI*135*(1-(sw?(e%(60*MIN))/(60*MIN):p));$('#focus').classList.toggle('paused',!!t.pausedAt);
-  const st=stageFor(p);if(st!==lastStage){const tb=$('#focusTree');tb.innerHTML=treeSVG(t.sp,st,false);if(lastStage>=0){tb.classList.remove('pop');void tb.offsetWidth;tb.classList.add('pop');buzz(10)}lastStage=st}
+  const st=stageFor(p);if(st!==lastStage){const tb=$('#focusTree');tb.innerHTML=treeSVG(t.sp,st,false);if(lastStage>=0){fx.squash(tb.querySelector('svg'));fx.glow('#focusStage .disc','#ffe08a',{d:2200});buzz(10)}lastStage=st}
   $('#focusMeta').textContent=sw?`${STAGE_NAMES[st]} · ${SP[t.sp].name} · Stopwatch`:`${STAGE_NAMES[st]} · ${SP[t.sp].name} · ${dur(t.planned/MIN)} session`;
   if(t.sf)$('#focusMeta').textContent='Screen-free: lock your phone or stay here';if(t.combo)$('#focusMeta').textContent+=' · 1.5× combo';const inCancel=e<10000&&!t.pausedAt;$('#giveBtn').textContent=inCancel?`Cancel (${Math.ceil((10000-e)/1000)})`:sw?'Stop':'Give up';
   $('#pauseBtn').textContent=t.pausedAt?'Resume':'Pause';}
 function stopLoops(){clearInterval(tickI);clearTimeout(doneT);clearInterval(quoteI);tickI=null;Snd.stopAmb()}
-function hideFocus(){stopLoops();$('#focus').classList.remove('on');$('#tabs').classList.remove('hide')}
+function hideFocus(){stopLoops();if($('#focus').classList.contains('on')&&!$('#result').classList.contains('on'))fx.from('#homeStage','#focusStage',{d:520});$('#focus').classList.remove('on');$('#tabs').classList.remove('hide')}
 $('#pauseBtn').onclick=()=>{const t=T();if(!t)return;buzz(10);if(t.pausedAt){t.pausedTotal+=Date.now()-t.pausedAt;t.pausedAt=null;Snd.ambient(S.settings.ambient);toast('Resumed')}else{t.pausedAt=Date.now();Snd.stopAmb();toast('Paused. Your tree is waiting.')}save();schedule();tick()};
 $('#giveBtn').onclick=async()=>{const t=T();if(!t)return;const e=elapsed(t);
   if(e<10000&&!t.pausedAt){S.timer=null;save();hideFocus();toast('Session cancelled. Nothing was planted.');renderHome();return}
@@ -243,8 +250,9 @@ function notify(s){if(!S.settings.notify)return;
 function showResult(s,rw){rw=rw||{ex:[],bonus:0};const total=s.coins+rw.bonus;const r=$('#result'),ok=s.status==='done',sp=SP[s.sp];r.classList.toggle('fail',!ok);
   r.innerHTML=ok?`<div class="bigTree pop-in">${treeSVG(s.sp,4,false,'',s.rare)}</div><h1>${s.rare?`A rare ${RARE[s.rare].name} ${esc(sp.name)}!`:`Your ${esc(sp.name)} has grown!`}</h1><div>${dur(s.planned)} of focus added to your forest</div><div class="reward" id="rw">+${total} ${COIN}</div>${rw.ex.length?`<div class="extras">${rw.ex.map(x=>`<span class="ex ${x.c}">${esc(x.t)}</span>`).join('')}</div>`:''}<div class="row"><button class="solid" id="rAgain">Plant again</button><button class="ghost" id="rForest">See forest</button></div>`
   :`<div class="bigTree">${treeSVG(s.sp,3,true)}</div><h1>Your tree withered</h1><div>${s.reason==='left'?'You used another app':'You gave up'} after ${clock(s.focusMs)} of focus.</div><div class="row"><button class="solid" id="rAgain">Try again</button><button class="ghost" id="rForest">Close</button></div>`;
-  r.classList.add('on');setBar();if(ok){leaves(s.rare?40:26);if(s.rare||rw.ex.length)setTimeout(()=>Snd.play('coin'),700)}
-  const close=(to)=>{r.classList.remove('on');go(to);if(ok){const from=S.coins-total;setCoins(from);const target=to==='home'?$('#coinPill'):null;if(target)flyCoins($('#homeTimer'),target);else Snd.play('coin')}};
+  r.classList.add('on');fx.a(r.querySelector('.bigTree'),ok?[{scale:.3,opacity:0},{scale:'1.12 .9',opacity:1,offset:.5},{scale:'.94 1.08',offset:.75},{scale:1}]:[{scale:1.06,opacity:0},{scale:1,opacity:1}],{d:ok?820:600,easing:'ease-out'});fx.stagger(r.querySelectorAll('h1,h1+div,.reward,.ex,.row>button'),{delay:320,gap:80,spring:ok});
+  if(ok){if(s.rare||rw.ex.length)setTimeout(()=>r.classList.contains('on')&&fx.glow('#rw','#ffe08a',{d:2000,pad:8}),900)}setBar();if(ok){leaves(s.rare?40:26);if(s.rare||rw.ex.length)setTimeout(()=>Snd.play('coin'),700)}
+  const close=(to)=>{r.classList.remove('on');if(cur===to){RENDER[to]();fx.view('#v-'+to)}go(to);if(ok){const from=S.coins-total;setCoins(from);const target=to==='home'?$('#coinPill'):null;if(target)flyCoins($('#rw'),target);else Snd.play('coin')}};
   r.querySelector('#rAgain').onclick=()=>close('home');r.querySelector('#rForest').onclick=()=>close(ok?'forest':'home')}
 document.addEventListener('visibilitychange',()=>{const t=T();if(!t)return;
   if(document.hidden){t.hiddenAt=Date.now();t.lastSeen=t.hiddenAt;save();if(t.sf)sfHide();return}
@@ -259,8 +267,9 @@ function restore(){const t=T();if(!t)return;if(t.pausedAt)return showFocus();
 // ================= forest =================
 const F={kind:'day',off:0};
 $('#fSeg').innerHTML=['day','week','month','year'].map(k=>`<button data-k="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
-$('#fSeg').onclick=e=>{const b=e.target.closest('[data-k]');if(b){F.kind=b.dataset.k;F.off=0;renderForest()}};
-$('#fPrev').onclick=()=>{F.off--;renderForest()};$('#fNext').onclick=()=>{if(F.off<0){F.off++;renderForest()}};
+$('#fSeg').onclick=e=>{const b=e.target.closest('[data-k]');if(b){F.kind=b.dataset.k;F.off=0;renderForest();fx.stagger(['#fSum'].map($));growForest()}};
+const fMove=d=>{F.off+=d;renderForest();fx.view('#land',d,{dist:90});fx.view('#fSum',d);growForest(60)};
+$('#fPrev').onclick=()=>fMove(-1);$('#fNext').onclick=()=>{if(F.off<0)fMove(1)};
 function tileOrder(N){const c=(N-1)/2,a=[];for(let i=0;i<N;i++)for(let j=0;j<N;j++)a.push([i,j,(i-c)**2+(j-c)**2+((i*7+j*13)%5)*.08]);return a.sort((x,y)=>x[2]-y[2])}
 function renderForest(){renderLevelCard();document.querySelectorAll('#fSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===F.kind));
   const r=range(F.kind,F.off);$('#fLabel').textContent=r.label;$('#fNext').disabled=F.off>=0;
@@ -276,7 +285,7 @@ function renderForest(){renderLevelCard();document.querySelectorAll('#fSeg butto
   pos.sort((a,b)=>(a[0][0]+a[0][1])-(b[0][0]+b[0][1]));
   const tsz=Math.min(62,56*4/N+22);
   const objs=pos.map(([[i,j],it])=>{const cx=(i-j)*tw/2,cy=(i+j+1)*th/2;const w=tsz*.83,h=tsz;
-    if(it.d)return `<svg x="${cx-w/2}" y="${cy-h*.9}" width="${w}" height="${h}" viewBox="0 0 100 120">${decorG(it.d)}</svg>`;
+    if(it.d)return `<svg class="dc" x="${cx-w/2}" y="${cy-h*.9}" width="${w}" height="${h}" viewBox="0 0 100 120">${decorG(it.d)}</svg>`;
     const s=it.s;return `<g class="t ${s.id===newTreeId?'new':''}" data-id="${s.id}"><rect x="${cx-w/2}" y="${cy-h*.9}" width="${w}" height="${h}" fill="transparent"/><svg x="${cx-w/2}" y="${cy-h*.9}" width="${w}" height="${h}" viewBox="0 0 100 120">${treeG(s.sp,s.status==='done'?4:3,s.status==='dead',s.rare)}</svg></g>`}).join('');
   $('#land').innerHTML=`<svg viewBox="${-W-10} ${-tsz} ${2*W+20} ${N*th+side+tsz+10}" preserveAspectRatio="xMidYMid meet">${biomeBack(W,N,th,side,tsz)}<ellipse cx="0" cy="${N*th/2+side+6}" rx="${W*1.05}" ry="${N*th/2}" fill="#000" opacity=".06"/>${base}${g}${objs}</svg>`;
   newTreeId=null;
@@ -332,8 +341,9 @@ function editSession(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;cons
 const ST={kind:'week',off:0,cal:0};
 $('#sSeg').innerHTML=['day','week','month','year'].map(k=>`<button data-k="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
 $('#sSeg').onclick=e=>{const b=e.target.closest('[data-k]');if(b){ST.kind=b.dataset.k;ST.off=0;renderStats()}};
-$('#sPrev').onclick=()=>{ST.off--;renderStats()};$('#sNext').onclick=()=>{if(ST.off<0){ST.off++;renderStats()}};
-$('#cPrev').onclick=()=>{ST.cal--;renderCal()};$('#cNext').onclick=()=>{if(ST.cal<0){ST.cal++;renderCal()}};
+const sMove=d=>{ST.off+=d;renderStats();fx.view('#sKpi',d);fx.view('#sChart',d)},cMove=d=>{ST.cal+=d;renderCal();fx.view('#cal',d,{dist:70})};
+$('#sPrev').onclick=()=>sMove(-1);$('#sNext').onclick=()=>{if(ST.off<0)sMove(1)};
+$('#cPrev').onclick=()=>cMove(-1);$('#cNext').onclick=()=>{if(ST.cal<0)cMove(1)};
 function buckets(r,kind){const b=[];let t=r.a;
   if(kind==='day')for(let h=0;h<24;h++)b.push({a:r.a+h*3600000,b:r.a+(h+1)*3600000,l:h%6===0?pad(h):''});
   else if(kind==='year')for(let m=0;m<12;m++)b.push({a:som(r.a,m),b:som(r.a,m+1),l:fmtD(som(r.a,m),{month:'narrow'})});
@@ -347,11 +357,11 @@ function renderStats(){document.querySelectorAll('#sSeg button').forEach(b=>b.cl
   const inr=S.sessions.filter(s=>inR(s,r)),ok=inr.filter(s=>s.status==='done'),bad=inr.length-ok.length;const m=sumMin(r),pm=sumMin(pr);
   const pok=done().filter(s=>inR(s,pr)).length;const rate=inr.length?Math.round(ok.length/inr.length*100):0;
   $('#sKpi').innerHTML=`<div class="kpi"><b>${dur(m)}</b><span>Focus time</span><br>${delta(m,pm)}</div><div class="kpi"><b>${ok.length}</b><span>Trees planted</span><br>${delta(ok.length,pok)}</div><div class="kpi"><b>${inr.length?rate+'%':'–'}</b><span>Success rate</span><br><i>${ok.length} grown · ${bad} withered</i></div><div class="kpi"><b>${ok.reduce((a,s)=>a+s.coins,0)}</b><span>Coins earned</span><br><i>${inr.length} session${inr.length===1?'':'s'}</i></div>`;
-  chartData=buckets(r,ST.kind);chartSel=null;drawChart();
+  chartData=buckets(r,ST.kind);chartSel=null;drawChart();fx.grow('#sChart rect.br','y',{gap:14});
   const by=(key,lab,col)=>{const mp={};ok.flatMap(s=>key==='tag'?partsOf(s):[s]).forEach(s=>(key==='tag'?tagsOf(s):[s[key]]).forEach(k=>mp[k]=(mp[k]||0)+s.focusMs/MIN));const e=Object.entries(mp).sort((a,b)=>b[1]-a[1]);if(!e.length)return '<div class="empty">No completed sessions in this period.</div>';const mx=e[0][1];
     return e.map(([k,v])=>`<div class="hbar"><span class="lab">${esc(lab(k))}</span><div class="tr"><div style="width:${v/mx*100}%;background:${col(k)}"></div></div><span class="v">${dur(v)}</span></div>`).join('')};
   $('#sTags').innerHTML=by('tag',k=>k,k=>tagColor(k))+(ok.some(s=>partsOf(s).some(p=>p.tag2))?'<p class="hint">Sessions with two tags count in full for both</p>':'');$('#sTrees').innerHTML=by('sp',k=>(SP[k]||SP.oak).name,k=>(SP[k]||SP.oak).leaf2);
-  renderCal();renderCompare();renderGoalStats();
+  renderCal();renderCompare();renderGoalStats();for(const q of ['#sTags','#sTrees'])fx.seen(q,el=>fx.grow(el.querySelectorAll('.tr div')));
   const all=S.sessions,okA=done(),tot=okA.reduce((a,s)=>a+s.focusMs,0)/MIN;const days={};okA.forEach(s=>{const d=sod(s.start);days[d]=(days[d]||0)+s.focusMs/MIN});
   const best=Object.entries(days).sort((a,b)=>b[1]-a[1])[0];let streak=0,d=sod(Date.now());if(!days[d])d=addDays(d,-1);while(days[d]){streak++;d=addDays(d,-1)}
   $('#sAll').innerHTML=[[dur(tot),'Total focus time'],[all.length,'Total sessions'],[okA.length,'Successful · trees planted'],[all.length-okA.length,'Failed sessions'],[streak+' day'+(streak===1?'':'s'),'In a row with any focus'],[best?dur(best[1]):'–',best?'Best day · '+fmtD(+best[0],{day:'numeric',month:'short'}):'Best day'],[okA.length?dur(tot/okA.length):'–','Average session'],[S.tx.filter(t=>t.a>0).reduce((a,t)=>a+t.a,0),'Coins earned all time']].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('')}
@@ -366,7 +376,7 @@ function drawChart(){const W=chartEl.clientWidth,H=chartEl.clientHeight;if(!W)re
   let s='';[0,.5,1].forEach(f=>{const v=nice*f;s+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink2)" font-weight="700">${v?shortDur(v):'0'}</text>`});
   const nonzero=d.filter(x=>x.v>0),first=Math.min(...done().map(s=>s.start)),live=d.filter(x=>x.a<=Date.now()&&x.b>first).length||1,avg=nonzero.reduce((a,x)=>a+x.v,0)/live;
   if(chartSel!=null&&!d[chartSel])chartSel=null;
-  d.forEach((k,i)=>{const x=L+i*w+(w-bw)/2,hh=Math.max(k.v?3:0,H-B-y(k.v)+0)*1,sel=chartSel===i;if(sel)s+=`<rect x="${L+i*w}" y="${Tp}" width="${w}" height="${H-B-Tp}" rx="6" fill="var(--brand)" opacity=".12"/>`;s+=`<rect x="${x}" y="${H-B-hh}" width="${bw}" height="${hh}" rx="${Math.min(5,bw/2)}" fill="var(--brand)" opacity="${chartSel==null||sel?1:.35}"/>`;if(k.l&&(W>=420||d.length<=12||i%2===0))s+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--ink2)" font-weight="700">${k.l}</text>`});
+  d.forEach((k,i)=>{const x=L+i*w+(w-bw)/2,hh=Math.max(k.v?3:0,H-B-y(k.v)+0)*1,sel=chartSel===i;if(sel)s+=`<rect x="${L+i*w}" y="${Tp}" width="${w}" height="${H-B-Tp}" rx="6" fill="var(--brand)" opacity=".12"/>`;s+=`<rect x="${x}" y="${H-B-hh}" width="${bw}" height="${hh}" rx="${Math.min(5,bw/2)}" class="br" fill="var(--brand)" opacity="${chartSel==null||sel?1:.35}"/>`;if(k.l&&(W>=420||d.length<=12||i%2===0))s+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--ink2)" font-weight="700">${k.l}</text>`});
   if(ST.kind!=='day'&&avg>0){s+=`<line x1="${L}" x2="${W}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--honey)" stroke-width="2" stroke-dasharray="5 4"/><text x="${W-2}" y="${y(avg)-6}" text-anchor="end" font-size="11" font-weight="800" fill="var(--ink)" paint-order="stroke" stroke="var(--card2)" stroke-width="4" stroke-linejoin="round">avg ${dur(avg)}</text>`}
   d.forEach((k,i)=>s+=`<rect data-i="${i}" x="${L+i*w}" y="0" width="${w}" height="${H}" fill="transparent" style="cursor:pointer"/>`);
   chartEl.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${s}</svg>`;
@@ -399,8 +409,8 @@ function renderCompare(){const c=S.cmp;const used=[...new Set([...S.tags.map(t=>
     <h3 class="cmpSub">Last 8 ${W}s</h3><p class="hint" style="margin:0 0 4px">Tap the chart or a bar for details</p>
     <div class="fig" id="cmpBars" style="height:170px"></div>
     <div class="grid3"><div class="kpi sm"><b>${dur(avg)}</b><span>Average ${W}</span></div><div class="kpi sm"><b>${dur(best.v)}</b><span>Best: ${D?fmtD(best.a,{weekday:'short',day:'numeric'}):unit==='week'?fmtD(best.a,{day:'numeric',month:'short'}):fmtD(best.a,{month:'short'})}</span></div><div class="kpi sm"><b>${dur(per.reduce((x,p)=>x+p.v,0))}</b><span>Total, 8 ${W}s</span></div></div>`;
-  cmpLineRO.observe($('#cmpLine'));cmpBarsRO.observe($('#cmpBars'));drawCmp()}
-function drawCmp(){if(!CMP)return;const lf=$('#cmpLine'),bf=$('#cmpBars');if(!lf||!bf)return;
+  cmpLineRO.observe($('#cmpLine'));cmpBarsRO.observe($('#cmpBars'));drawCmp();fx.seen('#cmpLine',el=>fx.draw(el.querySelectorAll('path[stroke-width="3"]'),{d:900}));fx.seen('#cmpBars',el=>fx.grow(el.querySelectorAll('rect[rx="5"]'),'y',{gap:40}))}
+function drawCmp(){if(!CMP)return;const lf=$('#cmpLine'),bf=$('#cmpBars');if(!lf||!bf)return;lf._w=lf.clientWidth;
   {const W=lf.clientWidth,H=lf.clientHeight;if(W){const n=Math.max(CMP.curLine.length,CMP.prevLine.length),fin=Math.max(...CMP.curLine.filter(v=>v!=null),...CMP.prevLine,0);
     if(!fin)lf.innerHTML=`<div class="empty" style="padding-top:50px">Log a session to start comparing.</div>`;else{
     const L=40,B=22,T=12,nice=[30,60,120,180,300,480,600,900,1200,1800,2400,3600,6000,9000,12000].find(x=>x>=fin)||Math.ceil(fin/600)*600;
@@ -425,7 +435,7 @@ function drawCmp(){if(!CMP)return;const lf=$('#cmpLine'),bf=$('#cmpBars');if(!lf
     bf.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${s}</svg>`;
     if(cmpBarSel!=null){const p=d[cmpBarSel],u=CMP.unit,lbl=u==='day'?fmtD(p.a,{weekday:'long',day:'numeric',month:'short'}):u==='week'?`Week of ${fmtD(p.a,{day:'numeric',month:'short'})}`:fmtD(p.a,{month:'long',year:'numeric'}),df=p.v-CMP.avg;
       placeTip(bf,L+cmpBarSel*w+w/2,`<span>${lbl}${p.cur?' (so far)':''}</span><b>${p.v?dur(p.v):'Nothing logged'}</b>${CMP.avg>0?`<span>${Math.round(df)===0?'Same as':dur(Math.abs(df))+(df>0?' above':' below')} your average</span>`:''}`)}}}}}
-const cmpLineRO=new ResizeObserver(()=>drawCmp()),cmpBarsRO=new ResizeObserver(()=>drawCmp());
+const cmpLineRO=new ResizeObserver(()=>{const f=$('#cmpLine');if(f&&f._w!==f.clientWidth)drawCmp()}),cmpBarsRO=cmpLineRO;
 $('#cmp').addEventListener('click',e=>{
   if(e.target.closest('#cmpBars')){const h=e.target.closest('[data-b]'),i=h?+h.dataset.b:null;cmpBarSel=(i===null||i===cmpBarSel)?null:i;if(cmpBarSel!=null)buzz(5);drawCmp();return}
   if(e.target.closest('#cmpLine')&&CMP&&CMP.lx){const f=$('#cmpLine'),r=f.getBoundingClientRect(),{L,span,n}=CMP.lx;if(n<2)return;const i=Math.max(0,Math.min(n-1,Math.round((e.clientX-r.left-L)/span*(n-1))));cmpLineSel=cmpLineSel===i?null:i;if(cmpLineSel!=null)buzz(5);drawCmp();return}
@@ -443,14 +453,14 @@ $('#cal').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const a=
 // ================= shop =================
 let shopTab='trees';
 $('#shopSeg').innerHTML=[['trees','Trees'],['decor','Decor'],['boost','Boosts']].map(([k,l])=>`<button data-k="${k}">${l}</button>`).join('');
-$('#shopSeg').onclick=e=>{const b=e.target.closest('[data-k]');if(b){shopTab=b.dataset.k;renderShop()}};
+$('#shopSeg').onclick=e=>{const b=e.target.closest('[data-k]');if(b){shopTab=b.dataset.k;renderShop();fx.stagger('#shopGrid>*',{spring:true})}};
 function renderShop(){setCoins();document.querySelectorAll('#shopSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===shopTab));
   $('#shopGrid').innerHTML=shopTab==='trees'?SPECIES.map(s=>{const own=S.owned.includes(s.id),sel=S.selected===s.id;return `<button class="item ${own?'':'locked'}" data-t="${s.id}">${sel?'<span class="badge">In use</span>':own?'<span class="badge own">Owned</span>':''}<div class="pv">${treeSVG(s.id,4,false)}</div><b>${s.name}</b>${own?'<span class="price">Owned</span>':s.earn?'<span class="price">Earn it</span>':`<span class="price">${COIN}${s.price}</span>`}</button>`}).join('')
   :shopTab==='boost'?`<button class="item" data-fz="1">${S.freezes?`<span class="badge">Have ${S.freezes}</span>`:''}<div class="pv">${FREEZE_SVG}</div><b>Streak Freeze</b><span class="price">${COIN}${FREEZE_PRICE}</span></button>`
   :DECOR.map(d=>{const own=S.decor.includes(d.id),on=S.decorShown.includes(d.id);return `<button class="item" data-d="${d.id}">${own?`<span class="badge ${on?'':'own'}">${on?'In forest':'Owned'}</span>`:''}<div class="pv">${decorSVG(d.id)}</div><b>${d.name}</b>${own?'<span class="price">Owned</span>':`<span class="price">${COIN}${d.price}</span>`}</button>`}).join('')}
 $('#shopGrid').onclick=e=>{const t=e.target.closest('[data-t]'),d=e.target.closest('[data-d]');buzz(6);if(e.target.closest('[data-fz]'))return freezeSheet();if(t)treeDetail(t.dataset.t);else if(d)decorDetail(d.dataset.d)};
 function buy(price,label,after){const from=S.coins;if(S.coins<price){toast(`You need ${price-S.coins} more coins`);return false}
-  S.coins-=price;S.tx.unshift({t:Date.now(),a:-price,l:label});after();save();setCoins(from);Snd.play('coin');buzz([15,40,15]);leaves(18,['#ffd166','#f2b53a','#8fd07a']);return true}
+  S.coins-=price;S.tx.unshift({t:Date.now(),a:-price,l:label});after();save();setCoins(from);Snd.play('coin');requestAnimationFrame(()=>{fx.glow('#sheet .stages,#sheet .btns','#f2b53a');fx.squash('#sheet .stages svg')});buzz([15,40,15]);leaves(18,['#ffd166','#f2b53a','#8fd07a']);return true}
 function treeDetail(id){const s=SP[id];const draw=el=>{const own=S.owned.includes(id),sel=S.selected===id,need=s.price-S.coins;
   el.querySelector('#tdAct').innerHTML=!own&&s.earn?`<button class="b2" disabled>Earn it: ${s.earnText}</button>`:own?(sel?`<button class="b2" disabled>Currently in use</button>`:`<button class="b1" id="use">Use this tree</button>`):`<button class="b1" id="buy" ${need>0?'disabled':''}>${need>0?`Need ${need} more coins`:`Buy for ${s.price} coins`}</button>`;
   const u=el.querySelector('#use');if(u)u.onclick=()=>{S.selected=id;save();toast(`${s.name} selected`);closeSheet();renderShop();renderHome()};

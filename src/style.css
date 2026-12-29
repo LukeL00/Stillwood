@@ -341,7 +341,7 @@ body.dark #v-forest.b-mountain{background:linear-gradient(180deg,#1c2733,var(--c
 #v-home .bigbtn{margin-top:14px;align-self:center;min-width:210px}
 #v-home .miniGrove{margin-top:auto;padding-top:10px}
 @media(max-height:760px){.miniGrove{display:none}}
-#modeSeg button.on{background:#fff;color:var(--brand2)}#modeSeg button{color:#fff}
+#modeSeg{background:rgba(255,255,255,.16)}#modeSeg button.on{background:#fff;color:var(--brand2)}#modeSeg button{color:#fff}
 body.dark #modeSeg button.on,body.dark .chip.on,body.dark .bigbtn,body.dark .solid{color:#1f5a43}
 body.xmas #modeSeg button.on,body.xmas .chip.on,body.xmas .bigbtn,body.xmas .solid{color:#b8323f}
 /* snow falls behind the text, not over it */

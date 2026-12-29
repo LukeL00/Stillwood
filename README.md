@@ -40,6 +40,7 @@ Once it's installed, Stillwood opens full screen and works offline.
 - Tags with colours you choose (16 swatches or any custom colour); new tags pick an unused colour
 - Christmas theme: falling snow, decorated trees, presents, snowy forest and festive colours. Auto mode turns it on through December and off after 6 January (Settings → Appearance)
 - Seasonal shop items: Christmas Fir tree, Snowman and Gift Pile decorations
+- Transitions throughout, which switch off when your phone asks for reduced motion
 - Ambient sounds (rain, stream, wind), haptics, light/dark theme, backup and restore
 
 ## Your data and GitHub backup
@@ -58,6 +59,7 @@ After that, Stillwood writes `stillwood-backup.json` to the repo about 15 second
 src/            source files (edit these)
   shell.html    page skeleton
   style.css     styles
+  fx.js, fx.css shared motion layer (sheets, rolling numbers, coin arcs, tab slides)
   trees.js      original SVG tree and decoration art
   app.js        app logic
   icon.svg      app icon source
