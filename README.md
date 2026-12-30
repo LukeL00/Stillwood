@@ -42,6 +42,9 @@ Once it's installed, Stillwood opens full screen and works offline.
 - Seasonal shop items: Christmas Fir tree, Snowman and Gift Pile decorations
 - Transitions throughout, which switch off when your phone asks for reduced motion
 - Ambient sounds (rain, stream, wind), haptics, light/dark theme, backup and restore
+- Restoring a backup can merge it with what's on the phone or replace everything
+- Warns you if the device stops saving, and keeps a copy of the last good save
+- Sessions with more than one tag show the time for each tag when they end
 
 ## Your data and GitHub backup
 
