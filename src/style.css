@@ -391,3 +391,7 @@ main{overflow:clip}
 .tg.wk{flex-basis:136px}.tgT em{font-style:normal;font-size:11px;font-weight:800;padding:1px 6px;margin-left:6px;border-radius:6px;background:rgba(255,255,255,.2)}
 .gsW{grid-template-columns:minmax(0,1fr) repeat(5,34px)}.gsW .gsD{justify-self:center}.gsL{text-align:left}
 .tagSplit{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}.tagSplit span{display:inline-flex;align-items:center;gap:7px;background:rgba(0,0,0,.2);border-radius:99px;padding:6px 13px;font-size:15px}.tagSplit i{width:10px;height:10px;border-radius:50%;flex:none}
+
+/* export */
+.exTot{margin-bottom:8px}.exTot b{display:block;font-size:26px;font-weight:900;line-height:1.1}.exTot span{font-size:13px;font-weight:700;color:var(--ink2)}
+.btns button:disabled,.delLink:disabled{opacity:.45}

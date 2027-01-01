@@ -509,7 +509,7 @@ function renderSettings(){const st=S.settings;const sel=(k,opts)=>`<select class
   <div class="gtitle">Appearance</div><div class="seg" id="themeSeg">${[['system','System'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button data-th="${v}" class="${st.theme===v?'on':''}">${l}</button>`).join('')}</div>
   <div class="group" style="margin-top:10px"><div class="rowi"><span><span class="lbl">Christmas theme</span><span class="sub">Snow, decorated trees and festive colours</span></span>${sel('festive',[['auto','Auto (Dec – 6 Jan)'],['on','On'],['off','Off']])}</div></div>
   <div class="gtitle">Backup and sync</div><div class="group">${syncRows()}</div>
-  <div class="gtitle">Data</div><div class="group"><button class="rowi" id="bk"><span><span class="lbl">Copy backup as text</span><span class="sub">A manual copy you can keep anywhere</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi" id="rs"><span><span class="lbl">Restore from backup</span><span class="sub">Paste text or choose a file</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi danger" id="rst"><span class="lbl">Reset all data</span></button></div>
+  <div class="gtitle">Data</div><div class="group"><button class="rowi" id="exRow"><span><span class="lbl">Export your time</span><span class="sub">A spreadsheet of your sessions and skills</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi" id="bk"><span><span class="lbl">Copy backup as text</span><span class="sub">A manual copy you can keep anywhere</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi" id="rs"><span><span class="lbl">Restore from backup</span><span class="sub">Paste text or choose a file</span></span><span class="chev">${I.right.replace('<svg','<svg width="18" height="18"')}</span></button><button class="rowi danger" id="rst"><span class="lbl">Reset all data</span></button></div>
   <p class="muted small" style="text-align:center;margin:18px 10px">${memOnly?'<b>Not saving on this device.</b> New sessions last only until you close Stillwood. Make a backup, then free up some space.':'Everything is saved in this browser on this device. No account required.'}<br>${S.sessions.length} sessions · ${S.owned.length} trees owned</p>`}
 $('#setList').addEventListener('click',async e=>{const st=S.settings;const t=e.target.closest('[data-tog]');
   if(t){const k=t.dataset.tog;st[k]=!st[k];save();buzz(8);
@@ -618,6 +618,7 @@ window.addEventListener('online',()=>scheduleSync(1000));
 /*SCREENFREE*/
 /*ENGAGE*/
 /*TAGGOALS*/
+/*EXPORT*/
 // ================= boot =================
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b&&!b.closest('.tabs'))Snd.ctx&&Snd.play('tap')},{passive:true});
 if(!S.sfAdded){S.sfAdded=true;if(!S.tags.some(t=>t.free||t.n==='Screen-free'))S.tags.push({n:'Screen-free',col:freeColour(),free:true});save(true)}

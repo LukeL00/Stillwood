@@ -36,6 +36,7 @@ Once it's installed, Stillwood opens full screen and works offline.
 - Two tags at once, for things like listening to a language while exercising: each tag gets the full time, totals, coins and streaks count it once
 - Daily and weekly goals for individual tags, shown on the timer screen, with a 7-day and 5-week record in Stats. Changing a goal never re-judges past days
 - Screen-free tags: lock your phone or stay in Stillwood, but using another app for more than 15 seconds withers the tree. Uses Chrome's idle detection to tell a locked phone from another app, and asks you when it can't tell
+- Export time per skill or every session as a CSV spreadsheet for any period, or copy a text summary (Stats → Export)
 - Statistics: period totals and trends, bar charts, tag and tree breakdowns, calendar history, all-time records
 - Tags with colours you choose (16 swatches or any custom colour); new tags pick an unused colour
 - Christmas theme: falling snow, decorated trees, presents, snowy forest and festive colours. Auto mode turns it on through December and off after 6 January (Settings → Appearance)
