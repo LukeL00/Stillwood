@@ -11,7 +11,7 @@ const freeColour=()=>PALETTE.find(c=>!S.tags.some(t=>tcol(t).toLowerCase()===c))
 const XQUOTES=['Cosy focus, warm results.','Quiet as fresh snow.','One more session, then cocoa.','Small lights make a bright tree.','Wrap up this task like a gift.'];
 const QUOTES=['Stay with it. Your tree is listening.','Small roots, steady growth.','Phone down, mind up.','One task. One tree.','The quiet work is the real work.','Breathe, then keep going.','Every minute is a new ring in the trunk.','Let the noise settle like leaves.'];
 const defaults=()=>({v:1,coins:0,owned:['oak'],decor:[],decorShown:[],selected:'oak',sessions:[],tx:[],timer:null,
-  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4},{n:'Screen-free',c:6,free:true}],tag:'Focus',tag2:'',lastMin:25,mode:'timer',resetAt:0,sfAdded:false,gone:{},tagsGone:{},goal:{min:120,tag:null,h:[],at:0},freezes:0,frozen:[],settled:0,chestDay:0,ach:{},biome:'auto',recapSeen:0,cmp:{unit:'week',tag:null},showDead:false,
+  tags:[{n:'Focus',c:0},{n:'Study',c:1},{n:'Work',c:2},{n:'Reading',c:3},{n:'Exercise',c:4},{n:'Screen-free',c:6,free:true}],tag:'Focus',tag2:'',lastMin:25,mode:'timer',resetAt:0,sfAdded:false,gone:{},tagsGone:{},goal:{min:120,tag:null,h:[],at:0},freezes:0,frozen:[],settled:0,chestDay:0,ach:{},biome:'auto',recapSeen:0,wrapSeen:0,cmp:{unit:'week',tag:null},showDead:false,
   settings:{sfMode:'auto',festive:'auto',defaultMin:25,sound:true,ambient:'off',notify:true,haptics:true,theme:'system',allowPause:true,name:''}});
 let S, memOnly=false;
 function merge(d,o){if(!o||typeof o!=='object')return d;for(const k in d){if(o[k]===undefined)o[k]=d[k];else if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))o[k]=merge(d[k],o[k])}return o}
@@ -384,7 +384,7 @@ function renderStats(){document.querySelectorAll('#sSeg button').forEach(b=>b.cl
   const by=(key,lab,col)=>{const mp={};ok.flatMap(s=>key==='tag'?partsOf(s):[s]).forEach(s=>(key==='tag'?tagsOf(s):[s[key]]).forEach(k=>mp[k]=(mp[k]||0)+s.focusMs/MIN));const e=Object.entries(mp).sort((a,b)=>b[1]-a[1]);if(!e.length)return '<div class="empty">No completed sessions in this period.</div>';const mx=e[0][1];
     return e.map(([k,v])=>`<div class="hbar"><span class="lab">${esc(lab(k))}</span><div class="tr"><div style="width:${v/mx*100}%;background:${col(k)}"></div></div><span class="v">${dur(v)}</span></div>`).join('')};
   $('#sTags').innerHTML=by('tag',k=>k,k=>tagColor(k))+(ok.some(s=>partsOf(s).some(p=>p.tag2))?'<p class="hint">Sessions with two tags count in full for both</p>':'');$('#sTrees').innerHTML=by('sp',k=>(SP[k]||SP.oak).name,k=>(SP[k]||SP.oak).leaf2);
-  renderCal();renderCompare();renderGoalStats();for(const q of ['#sTags','#sTrees'])fx.seen(q,el=>fx.grow(el.querySelectorAll('.tr div')));
+  renderWrapCard();renderCal();renderCompare();renderGoalStats();for(const q of ['#sTags','#sTrees'])fx.seen(q,el=>fx.grow(el.querySelectorAll('.tr div')));
   const all=S.sessions,okA=done(),tot=okA.reduce((a,s)=>a+s.focusMs,0)/MIN;const days={};okA.forEach(s=>{const d=sod(s.start);days[d]=(days[d]||0)+s.focusMs/MIN});
   const best=Object.entries(days).sort((a,b)=>b[1]-a[1])[0];let streak=0,d=sod(Date.now());if(!days[d])d=addDays(d,-1);while(days[d]){streak++;d=addDays(d,-1)}
   $('#sAll').innerHTML=[[dur(tot),'Total focus time'],[all.length,'Total sessions'],[okA.length,'Successful · trees planted'],[all.length-okA.length,'Failed sessions'],[streak+' day'+(streak===1?'':'s'),'In a row with any focus'],[best?dur(best[1]):'–',best?'Best day · '+fmtD(+best[0],{day:'numeric',month:'short'}):'Best day'],[okA.length?dur(tot/okA.length):'–','Average session'],[S.tx.filter(t=>t.a>0).reduce((a,t)=>a+t.a,0),'Coins earned all time']].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('')}
@@ -541,7 +541,7 @@ const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,''))
 const ghHeaders=tok=>({Authorization:`Bearer ${tok}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
 function ghErr(st){return new Error(st===401?'GitHub rejected the token. It may have expired, so reconnect with a new one.':st===403?'The token can’t write to this repo. Give it Contents: Read and write.':st===404?'Repo not found, or the token can’t see it.':`GitHub error ${st}`)}
 async function ghFile(method,body){const r=await fetch(`https://api.github.com/repos/${SY.repo}/contents/${FILE}`,{method,cache:'no-store',headers:{...ghHeaders(SY.token),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});return r}
-const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)+(t.free?'f':'')+JSON.stringify([t.gh||[],t.wh||[]])).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0,d.recapSeen||0,(d.goal&&d.goal.at)||0]);
+const fp=d=>JSON.stringify([Object.keys(d.gone||{}).length,Object.keys(d.tagsGone||{}).length,d.sessions.reduce((a,s)=>a+(s.at||0),0),d.resetAt||0,d.sessions.length,d.sessions.length?d.sessions[d.sessions.length-1].id:'',d.tx.length,[...d.owned].sort(),[...d.decor].sort(),[...d.decorShown].sort(),(d.tags||[]).map(t=>t.n+(t.col||t.c)+(t.free?'f':'')+JSON.stringify([t.gh||[],t.wh||[]])).sort(),Object.keys(d.ach||{}).length,(d.frozen||[]).length,d.chestDay||0,d.recapSeen||0,d.wrapSeen||0,(d.goal&&d.goal.at)||0]);
 // The goal changed most recently wins on every device. A device that never dated its own goal keeps it for its past days
 function newerGoal(L,R){const a=L||{},b=R||{};if((b.at||0)<=(a.at||0))return L;return a.at||!(b.h||[]).length?b:{...b,h:[[0,a.min,a.tag==null?b.h[0][2]:a.tag],...b.h.filter(e=>e[0]>0)]}}
 function mergeData(L,R){
@@ -560,7 +560,7 @@ function mergeData(L,R){
   L.decorShown=[...new Set([...L.decorShown,...R.decorShown.filter(x=>L.decor.includes(x))])];
   R.tags.forEach(t=>{if(!t||!t.n)return;const l=L.tags.find(x=>x.n===t.n);if(!l)L.tags.push(t);else if((t.at||0)>(l.at||0)){l.col=t.col;l.free=t.free;l.gh=t.gh;l.wh=t.wh;l.at=t.at}});
   L.tags=L.tags.filter(t=>!((L.tagsGone[t.n]||0)>(t.at||0)));if(!L.tags.length)L.tags.push({n:'Focus',c:0,at:Date.now()});if(!L.tags.some(t=>t.n===L.tag))L.tag=fresh&&L.tags.some(t=>t.n===R.tag)?R.tag:L.tags[0].n;
-  Object.entries(R.ach||{}).forEach(([k,v])=>{if(!L.ach[k]||v<L.ach[k])L.ach[k]=v});L.frozen=[...new Set([...L.frozen,...(R.frozen||[])])];L.chestDay=Math.max(L.chestDay||0,R.chestDay||0);L.recapSeen=Math.max(L.recapSeen||0,R.recapSeen||0);
+  Object.entries(R.ach||{}).forEach(([k,v])=>{if(!L.ach[k]||v<L.ach[k])L.ach[k]=v});L.frozen=[...new Set([...L.frozen,...(R.frozen||[])])];L.chestDay=Math.max(L.chestDay||0,R.chestDay||0);L.recapSeen=Math.max(L.recapSeen||0,R.recapSeen||0);L.wrapSeen=Math.max(L.wrapSeen||0,R.wrapSeen||0);
   if(L.tag2&&(L.tag2===L.tag||!L.tags.some(t=>t.n===L.tag2)))L.tag2='';
   L.freezes=Math.min(FREEZE_MAX,Math.max(0,L.tx.filter(t=>t.l==='Bought a streak freeze').length-L.frozen.length));
   L.coins=L.tx.reduce((a,t)=>a+t.a,0);return L}
@@ -619,6 +619,7 @@ window.addEventListener('online',()=>scheduleSync(1000));
 /*ENGAGE*/
 /*TAGGOALS*/
 /*EXPORT*/
+/*WRAPPED*/
 // ================= boot =================
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b&&!b.closest('.tabs'))Snd.ctx&&Snd.play('tap')},{passive:true});
 if(!S.sfAdded){S.sfAdded=true;if(!S.tags.some(t=>t.free||t.n==='Screen-free'))S.tags.push({n:'Screen-free',col:freeColour(),free:true});save(true)}
@@ -634,12 +635,12 @@ $('#albumBtn').onclick=()=>{buzz(6);albumSheet()};$('#awardsBtn').onclick=()=>{b
 // Android back button: close what's open, then go to the timer, then leave
 const armBack=()=>{if(!history.state||!history.state.g)try{history.pushState({g:1},'','#'+cur)}catch(e){}};
 document.addEventListener('click',armBack,true);
-window.addEventListener('popstate',()=>{if(history.state&&history.state.g)return;if(sheetOpen()){closeSheet();armBack()}else if($('#result').classList.contains('on')){$('#rAgain').click();armBack()}else if(T())toast('Press back again to leave. Your timer keeps running');else if(cur!=='home'){go('home');armBack()}else toast('Press back again to leave')});
+window.addEventListener('popstate',()=>{if(history.state&&history.state.g)return;if(wrapOpen()){closeWrapped();armBack()}else if(sheetOpen()){closeSheet();armBack()}else if($('#result').classList.contains('on')){$('#rAgain').click();armBack()}else if(T())toast('Press back again to leave. Your timer keeps running');else if(cur!=='home'){go('home');armBack()}else toast('Press back again to leave')});
 // Ask the browser not to clear our data when the phone runs low on space
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 // Offline support, plus updates that install themselves while the app is in the background
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){let fresh=false;const had=!!navigator.serviceWorker.controller;
-  const swap=()=>{if(fresh&&document.hidden&&!T()&&!sheetOpen()&&!$('#result').classList.contains('on')&&!syncing)location.reload()};
+  const swap=()=>{if(fresh&&document.hidden&&!T()&&!sheetOpen()&&!wrapOpen()&&!$('#result').classList.contains('on')&&!syncing)location.reload()};
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){fresh=true;swap()}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)swap();else navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})});
   window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}

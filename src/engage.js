@@ -37,6 +37,7 @@ function renderBanner(si){const el=$('#homeBanner');if(!el)return;si=si||streakI
   if(cl)h=`<div class="hb combo"><span><b>1.5× coins</b> if you start in the next ${clock(cl)}</span></div>`;
   else if(tagsOf(S).some(tagFree))h=`<div class="hb">${NOPHONE}<span>Screen-free: other apps wither your tree</span></div>`;
   else if(si.cur>0&&!si.metToday&&now.getHours()>=17)h=`<div class="hb risk">${FLAME}<span><b>${dur(Math.max(1,S.goal.min-si.todayMin))}</b> to go to keep your ${si.cur}-day streak</span></div>`;
+  else if(wrapDue())h=`<button class="hb" data-wrap="${wrapDue()}">${treeSVG('pine',4)}<span>Your <b>${monthName(wrapDue())} Wrapped</b> is ready</span></button>`;
   else if(S.chestDay!==sod(Date.now())&&!goalTags().length&&!wGoalTags().length)h=`<div class="hb chest">${CHEST_SVG}<span>Focus for 10 minutes to open today’s chest</span></div>`;
   if(el._last!==h){el._last=h;el.innerHTML=h}}
 const CHEST_SVG='<svg viewBox="0 0 24 24" class="chestI" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2" fill="#b7793e"/><path d="M3 11a9 5 0 0 1 18 0v1H3z" fill="#d08c4a"/><rect x="3" y="12" width="18" height="2" fill="#f2c94c"/><rect x="10.5" y="11" width="3" height="5" rx="1" fill="#f2c94c"/></svg>';
@@ -152,7 +153,7 @@ function recapSheet(ws){const draw=el=>{const r=recapData(ws),ch=r.prev?Math.rou
    <div class="grid2"><div class="kpi sm"><b>${r.ok.length}</b><span>Trees grown${r.dead?` · ${r.dead} withered`:''}</span></div><div class="kpi sm"><b>${r.goalDays}/7</b><span>Goal days</span></div><div class="kpi sm"><b>${r.best?dur(r.best[1]):'–'}</b><span>Best day${r.best?' · '+fmtD(+r.best[0],{weekday:'long'}):''}</span></div><div class="kpi sm"><b>${r.top?esc(r.top[0]):'–'}</b><span>Top tag${r.top?' · '+dur(r.top[1]):''}</span></div><div class="kpi sm"><b>${r.longest?dur(r.longest):'–'}</b><span>Longest session</span></div><div class="kpi sm"><b>${r.rares}</b><span>Rare finds</span></div></div></div>`;
   el.querySelector('#rcPrev').onclick=()=>{ws=addDays(ws,-7);draw(el)};el.querySelector('#rcNext').onclick=()=>{if(ws<sow(Date.now())){ws=addDays(ws,7);draw(el)}}};
   openSheet(`<h3>Weekly recap</h3><div id="rcBody"></div><div class="btns"><button class="b2" id="rcShare">Share image</button><button class="b1" data-x>Close</button></div>`,el=>{draw(el);el.querySelector('[data-x]').onclick=closeSheet;el.querySelector('#rcShare').onclick=()=>shareRecap(ws)})}
-function maybeRecap(){if(T()||$('#sheet').classList.contains('on')||$('#result').classList.contains('on'))return;const now=new Date(),tw=sow(Date.now()),lw=addDays(tw,-7);
+function maybeRecap(){if(T()||wrapOpen()||$('#sheet').classList.contains('on')||$('#result').classList.contains('on'))return;const now=new Date(),tw=sow(Date.now()),lw=addDays(tw,-7);
   const has=ws=>done().some(s=>s.start>=ws&&s.start<addDays(ws,7));
   if(now.getDay()===0&&now.getHours()>=18&&S.recapSeen<tw&&has(tw)){S.recapSeen=tw;save();recapSheet(tw)}
   else if(S.recapSeen<lw&&has(lw)){S.recapSeen=lw;save();recapSheet(lw)}}

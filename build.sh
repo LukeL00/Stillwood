@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 python3 - <<'P'
 s=open('src/shell.html').read()
-s=s.replace('/*CSS*/',open('src/style.css').read()+open('src/fx.css').read()).replace('/*JS*/',open('src/fx.js').read()+'\n'+open('src/trees.js').read()+'\n'+open('src/app.js').read().replace('/*EXPORT*/',open('src/export.js').read()).replace('/*TAGGOALS*/',open('src/taggoals.js').read()).replace('/*SCREENFREE*/',open('src/screenfree.js').read()).replace('/*ENGAGE*/',open('src/engage.js').read()))
+s=s.replace('/*CSS*/',open('src/style.css').read()+open('src/fx.css').read()).replace('/*JS*/',open('src/fx.js').read()+'\n'+open('src/trees.js').read()+'\n'+open('src/app.js').read().replace('/*EXPORT*/',open('src/export.js').read()).replace('/*WRAPPED*/',open('src/wrapped.js').read()).replace('/*TAGGOALS*/',open('src/taggoals.js').read()).replace('/*SCREENFREE*/',open('src/screenfree.js').read()).replace('/*ENGAGE*/',open('src/engage.js').read()))
 open('index.html','w').write(s)
 import hashlib,re
 w=open('sw.js').read()

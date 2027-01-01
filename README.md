@@ -30,6 +30,7 @@ Once it's installed, Stillwood opens full screen and works offline.
 - 19 awards with coin rewards, a tree album with silhouettes for species you haven't grown, and two trees you can only earn (Ancient Oak, Starlight Pine)
 - Forest levels by total hours, unlocking new scenery: Meadow, Lakeside, Rolling Hills, Mountain Valley, Northern Lights
 - Personal-best alerts, a weekly recap (pops up on Sunday evening or next time you open it), and shareable forest and weekly images
+- Monthly Wrapped (Stats → Monthly Wrapped): a swipeable story of any month, with its trees, total time, best day, top tags, time of day and a shareable image. It's worked out on your phone, and last month's is announced on the timer screen
 - Edit any session (tap its tree, then Edit): change its tag, shorten it if you forgot to stop, or delete it
 - Add a session by hand (Forest → Add session) for things done away from your phone, such as swimming. It earns normal coins, but no chest, rare tree or combo
 - Switch tags while the timer runs: tap the tag at the top to turn one off or swap it for another. Each tag only gets the time it was on
